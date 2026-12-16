@@ -117,6 +117,15 @@ class FullScreenMemoryTest {
         assertEquals(DpSize(640.dp, 480.dp), atLeastMinimum(DpSize(640.dp, 480.dp), 1f))
     }
 
+    // issue: JP-041
+    @Test
+    fun aRetinaMacsWindowHasTheSameMinimumInPoints() {
+        assertEquals(1f, unitsPerDp(2f, mac = true))
+        assertEquals(1.25f, unitsPerDp(1.25f, mac = false))
+        assertEquals(1f, unitsPerDp(Float.NaN, mac = false))
+        assertEquals(480 to 360, minimumPixels(unitsPerDp(2f, mac = true)))
+    }
+
     // issue: JP-015
     @Test
     fun theWindowHandlerRunsShortcutsWithoutAnyScreenElementHoldingTheFocus() {

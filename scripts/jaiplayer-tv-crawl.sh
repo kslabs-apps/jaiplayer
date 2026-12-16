@@ -4,7 +4,7 @@
 set -u
 export PKG=com.ks.jaiplayer.dev ACTIVITY=com.ks.jaiplayer.dev/com.ks.jaiplayer.android.MainActivity
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export LANG_EN=$root/shared/src/commonMain/lang/en.json LANG_HI=$root/shared/src/commonMain/lang/hi.json ALLOW="JaiPlayer,DEV,KS"
+export LANG_EN=$root/shared/src/commonMain/lang/en.json LANG_HI=$root/shared/src/commonMain/lang/hi.json ALLOW="JaiPlayer,DEV"
 if [ -z "${CRAWL_LIB:-}" ]; then
   for p in "$root/../ks-suite-private/skills/device-screen-crawl/scripts/crawl-lib.sh" "$HOME/.gemini/config/skills/device-screen-crawl/scripts/crawl-lib.sh" "$HOME/.claude/skills/device-screen-crawl/scripts/crawl-lib.sh"; do
     if [ -f "$p" ]; then CRAWL_LIB="$p"; break; fi

@@ -12,9 +12,9 @@ For fixes during a test round (owner, 2026-11-29: DEV builds must be very fast).
 1. Fix, then run `scripts/dev-loop.sh`. It runs the tests the changes touch, builds the DEV build on
    this Mac and installs it on the Mac and over adb on the phone and Google TV. A failed test stops
    it before anything is built or installed.
-2. Batch the round's fixes. Commit as usual, and push `dev` **once per round**, not once per fix.
+2. Batch the round's fixes. Commit as usual, and push the branch **once per round**, not once per fix.
 3. One CI DEV build per round, for the commit the owner accepts
-   (`gh workflow run release.yml --ref dev -f version=X.Y.Z -f platform=all`, or one platform). It
+   (`gh workflow run release.yml --ref <branch> -f version=X.Y.Z -f platform=all`, or one platform). It
    builds and verifies all platforms with every test, and stays the build a release is approved
    from ([Release 1.13 plan](plan-release-1.13.md) shows the form). A newer DEV build of the same
    platform cancels the one still running; tag releases are never cancelled.
@@ -23,11 +23,11 @@ For fixes during a test round (owner, 2026-11-29: DEV builds must be very fast).
 
 `scripts/dev-loop.sh [mac] [phone] [tv] [--all-tests] [--plan]`
 
-- Changes count from `origin/dev` (`KS_BASE=<commit>` picks another). After a push there are none:
+- Changes count from `origin/main` (`KS_BASE=<commit>` picks another). After a push there are none:
   name the targets.
 - Gradle files, the version catalog, the `ks-utility` pin and anything unknown count as everything.
 - The Mac gets the app image without ProGuard, AppCDS or a dmg, as
-  `/Applications/KS JaiPlayer DEV.app`; the app it replaces stays in `build/dev-loop/previous` until
+  `/Applications/JaiPlayer DEV.app`; the app it replaces stays in `build/dev-loop/previous` until
   the next run. The phone and TV get the release APKs (R8), as CI builds them.
 - Windows is built and tested only by CI.
 - Not a place to measure start time or CPU: measure the CI build.
@@ -71,7 +71,6 @@ steps mostly do not come from the cache). Building only the platforms a round ne
 
 ## Back on a ks-utility tag
 
-`release.yml` calls ks-utility's release workflow at `@main` and the `ks-utility` pin is on its
-newest tag, `v0.23.1`, which knows the `native-cache-*` inputs. To try unreleased ks-utility work
-again, a DEV build moves the pin to the `dev` commit and the caller to `@dev`; both go back before a
-production release.
+`release.yml` calls ks-utility's release workflow at `@release` and the `ks-utility` pin is on a
+tag. To try unreleased ks-utility work again, a temporary pilot branch moves the pin to a commit of its
+`main` and the caller to `@main`; neither may reach this app's `main` (ks-suite-check refuses it).

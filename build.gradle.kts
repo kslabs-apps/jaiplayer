@@ -80,7 +80,7 @@ fun signingValue(env: String, key: String): String? =
     providers.environmentVariable(env).orNull?.takeIf { it.isNotBlank() }
         ?: keystoreProperties.getProperty(key)?.takeIf { it.isNotBlank() }
 
-// DEV builds: application ID + ".dev" (so their own data), "KS JaiPlayer DEV", DEV-marked icon and
+// DEV builds: application ID + ".dev" (so their own data), "JaiPlayer DEV", DEV-marked icon and
 // banner, and no updater. Production's ID, name and signing are unchanged; DEV signs with the DEV
 // keystore secrets.
 
@@ -105,13 +105,20 @@ subprojects {
                 targetSdk = androidTargetSdk
                 versionCode = appVersionCode + if (tv) TV_CODE_OFFSET else 0
                 versionName = appVersionNameOf(if (tv) "google-tv" else "android")
-                manifestPlaceholders["appLabel"] = if (devVariant) "KS JaiPlayer DEV" else "KS JaiPlayer"
+                manifestPlaceholders["appLabel"] = if (devVariant) "JaiPlayer DEV" else "JaiPlayer"
                 if (devVariant) applicationIdSuffix = ".dev"
+                // The built-in self-test (shared/selftest/android, specs/self-test.md): a separate test APK that runs inside this app.
+                testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+                providers.gradleProperty("ks.selftest").orNull?.let { testInstrumentationRunnerArguments["ks.selftest"] = it }
                 if (tv) manifestPlaceholders["tvBanner"] = if (devVariant) "@drawable/tv_banner_dev" else "@drawable/tv_banner"
             }
             if (devVariant) {
                 sourceSets.getByName("main").res.srcDir(rootProject.file("shared/android-dev/res"))
             }
+            // The self-test: the same suite for the phone and the TV (it asks the app which one it is), with the generated clip.
+            sourceSets.getByName("androidTest").kotlin.srcDir(rootProject.file("shared/selftest/android/kotlin"))
+            sourceSets.getByName("androidTest").kotlin.srcDir(rootProject.file("shared/selftest/common/kotlin"))
+            sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("shared/selftest/resources"))
             val storeFilePath = signingValue("SIGNING_STORE_FILE", "storeFile")
             if (storeFilePath != null) {
                 signingConfigs.create("release") {
@@ -143,6 +150,10 @@ subprojects {
             androidResources { localeFilters += listOf("en", "hi") }
         }
         dependencies.add("implementation", project(":shared"))
+        // androidTest only, so no APK a user installs holds it (ks-suite-check: dev-only dependency).
+        for (notation in listOf(libs.androidx.test.runner, libs.androidx.test.ext.junit, libs.androidx.test.uiautomator, libs.ks.selftest)) {
+            dependencies.add("androidTestImplementation", notation)
+        }
         // An APK or AAB that reports anything but this build's version fails the build.
         run {
             val version = appVersionNameOf(if (tv) "google-tv" else "android")

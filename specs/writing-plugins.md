@@ -1,7 +1,7 @@
 ---
 type: Playbook
 title: Writing a desktop plugin
-description: How to build a third-party KS JaiPlayer plugin as a jar for the macOS and Windows apps, and how the app finds, switches and loads it.
+description: How to build a third-party JaiPlayer plugin as a jar for the macOS and Windows apps, and how the app finds, switches and loads it.
 tags: [plugins, desktop, playbook, api]
 ---
 
@@ -30,4 +30,4 @@ Through `PluginContext`: add a control to the player bar, a home-screen section,
 - **No store, no downloads**: the user copies the file in by hand.
 
 ## When the API changes
-`PLUGIN_API_VERSION` goes up when `JaiPlugin` or `PluginContext` change in a way that breaks existing plugins. Plugins built for the old version then show "Made for another version of KS JaiPlayer" until their author rebuilds them.
+`PLUGIN_API_VERSION` goes up when `JaiPlugin` or `PluginContext` change in a way that breaks existing plugins. Plugins built for the old version then show "Made for another version of JaiPlayer" until their author rebuilds them.

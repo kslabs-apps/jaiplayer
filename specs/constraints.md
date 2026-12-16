@@ -1,7 +1,7 @@
 ---
 type: Policy
 title: Constraints
-description: The platform constraints every change to KS JaiPlayer must keep.
+description: The platform constraints every change to JaiPlayer must keep.
 tags: [constraints, policy]
 ---
 

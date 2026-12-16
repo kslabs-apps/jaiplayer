@@ -1,13 +1,13 @@
 ---
 type: Specification
 title: Plugins
-description: The minimal core of KS JaiPlayer and the plugin API that adds every other feature, with the built-in plugins.
+description: The minimal core of JaiPlayer and the plugin API that adds every other feature, with the built-in plugins.
 tags: [plugins, architecture, core]
 ---
 
 # Plugins
 
-KS JaiPlayer keeps its core as small as a player can be, and adds every other feature as a plugin (owner's decision, 2026-11-23).
+JaiPlayer keeps its core as small as a player can be, and adds every other feature as a plugin (owner's decision, 2026-11-23).
 
 ## The core
 Open a file or a series folder, play and pause, seek, volume and mute, full screen, play a series episode after episode (previous, next, the episode list), playback speed, the language setting and app updates. These are in `shared/src/commonMain` and are never plugins: speed and series playback are in the core by the owner's request, language and updates by suite rules.

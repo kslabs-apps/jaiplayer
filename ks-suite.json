@@ -1,5 +1,5 @@
 {
-  "name": "KS JaiPlayer",
+  "name": "JaiPlayer",
   "group": "media",
   "icon": "playCircle",
   "platforms": ["android", "google-tv", "windows", "macos"],

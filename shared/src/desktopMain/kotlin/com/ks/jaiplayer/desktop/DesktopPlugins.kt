@@ -61,7 +61,7 @@ class DesktopPlugins(
             runCatching {
                 val loader = URLClassLoader(arrayOf(a.file.toURI().toURL()), JaiPlugin::class.java.classLoader)
                 ServiceLoader.load(JaiPlugin::class.java, loader).firstOrNull { it.id == a.id && it.apiVersion == PLUGIN_API_VERSION }
-            }.onFailure { System.err.println("KS JaiPlayer: plugin ${a.file.name} could not be loaded: $it") }.getOrNull()
+            }.onFailure { System.err.println("JaiPlayer: plugin ${a.file.name} could not be loaded: $it") }.getOrNull()
         }
         return builtIn.filter { isOn(it.id) } + loaded
     }

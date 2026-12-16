@@ -5,7 +5,7 @@
 
 -dontobfuscate
 
-# KS JaiPlayer and ks-utility: kept whole. Plugins (jars in the plugins folder) link against the
+# JaiPlayer and ks-utility: kept whole. Plugins (jars in the plugins folder) link against the
 # plugin API by name, JNA binds interfaces and structures by reflection, ServiceLoader finds classes.
 -keep class com.ks.** { *; }
 

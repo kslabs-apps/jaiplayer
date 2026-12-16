@@ -1,8 +1,8 @@
 name: Move to the newest ks-utility
 
 # ks-utility's notify-apps.yml sends "ks-utility-released" when it tags a release; the daily run
-# catches a missed notice. The shared workflow moves the pin on dev, runs the tests and pushes
-# only when they pass (KS-Suite specs/release-cycle.md, step 1; ks-utility specs/release-workflow.md).
+# catches a missed notice. The shared workflow moves the pin by a pull request into
+# main, after the tests pass (KS-Suite specs/release-cycle.md, step 1; ks-utility specs/release-workflow.md).
 
 on:
   repository_dispatch:
@@ -16,7 +16,7 @@ permissions: {}
 jobs:
   bump:
     permissions: { contents: write, issues: write }
-    uses: kslabs-apps/ks-utility/.github/workflows/ks-utility-bump.yml@main
+    uses: kslabs-apps/ks-utility/.github/workflows/ks-utility-bump.yml@release
     with:
       kind: kotlin
       java: true

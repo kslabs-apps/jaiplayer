@@ -1,7 +1,7 @@
 # This app's settings for scripts/prepush.sh (the template is ks-utility's scripts/prepush.sh):
 # what the release workflow's checks run, for what a round touches. Commands run from the repository root.
 # The first command is ks-suite-check (issue ledger and markers, suite rules), so a broken specs/issues.md row
-# fails here, not in CI; --rehearsal accepts the @dev workflow calls of a DEV round.
+# fails here, not in CI; --rehearsal accepts the workflow calls of a temporary pilot branch.
 KOTLIN_PATHS='(\.kts?$|^gradle/|^(shared|mobile|desktop|tv)/|^specs/|^scripts/|(^|/)(en|hi)\.json$|^ks-utility$)'
 KOTLIN_CMDS=(
   "node ks-utility/typescript/tools/suite-check.mjs . --rehearsal"

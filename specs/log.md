@@ -1,3 +1,16 @@
+# 2026-12-16
+
+* **New**: [Names](names.md): the app is called JaiPlayer (JP-042); ids, data folders, upgrade codes and release file names keep the first name, pinned by `NamesTest`.
+* **Fix**: [Issues](issues.md) JP-041: a Retina Mac's window can be as small as 480x360 points.
+* **Update**: tests that read repository files read them the same with Windows line ends.
+* **Update**: [Built-in self-test](self-test.md): green on macOS (the window below every other one, no focus taken) and on the phone emulator; the TV remote is tested on the real TV screens, and the TV suite has not run on a TV yet. Unit tests no longer take the Mac's focus.
+* **Update**: the workflows follow trunk development: CI on `main` and pull requests (Linux, Windows; macOS by hand), shared workflows at `@release`, ks-utility `v0.32.0`.
+* **Update**: every spec names devices neutrally (Google TV, test phone); `scripts/device-checks.sh` takes them from `TV_SERIAL`/`TV_MODEL` and `PHONE_SERIAL`/`PHONE_MODEL`, and the folder check is `scripts/phone-folder-check.sh`.
+* **New**: `CHANGELOG.md`.
+* **Update**: [Dependencies](dependencies.md): the test-only AndroidX runner, JUnit and UiAutomator of the Android self-test.
+* **Update**: [Issues](issues.md) JP-021 is fixed by ks-utility KU-040 (long desktop titles stay on one line with an ellipsis; the pinned ks-utility commit holds it).
+* **New**: [Built-in self-test](self-test.md): the DEV-only desktop self-test, the Android androidTest suites, the shared step ids and how production builds hold none of it (ARC-005 5.5).
+
 # 2026-12-14
 
 * **Update**: [Dependency verification](dependency-verification.md): plugin files from two repositories (seven reviewed `also-trust` values) and step 3, the Portal-first write (JP-040).
@@ -18,7 +31,7 @@
 * **Update**: [Issues](issues.md): JP-027 (opening a file closes an earlier "Can't play" dialog) and JP-028 (only a file that played goes to Recent files).
 * **Update**: [Issues](issues.md): JP-026: a missing path given on the command line shows the "can't be found" message instead of being ignored.
 * **Update**: [Issues](issues.md): JP-024 (Help menu check: the whole answer scrolls into view in a small window) and JP-025 (a missing or non-media file gives a message in English and Hindi instead of a silent black player); the user guides say where the version is shown.
-* **Update**: [Issues](issues.md): JP-023: the Check for updates answer sits below the button at full width on a phone. Device crawl of the DEV build on the Pixel (English and Hindi) and TV: no other finding; `scripts/jaiplayer-crawl.sh` is the JaiPlayer driver.
+* **Update**: [Issues](issues.md): JP-023: the Check for updates answer sits below the button at full width on a phone. Device crawl of the DEV build on the test phone (English and Hindi) and TV: no other finding; `scripts/jaiplayer-crawl.sh` is the JaiPlayer driver.
 * **Update**: [Issues](issues.md): JP-019 again: a DEV .msi gets a fresh ProductCode and PackageCode per build (jpackage's are the same for one version, error 1638); the check step refuses a DEV .msi that kept jpackage's.
 * **Update**: [Issues](issues.md): JP-019 (DEV .msi replaces a same-version DEV build), JP-020 (Help menu scrolls to App updates, visible answer per press), JP-021 (long title wrap, routed to ks-utility).
 * **Update**: [Issues](issues.md): JP-018: a DEV build has the "Check for updates" action (Settings on every platform, Help menu on desktop); it asks nothing and says it looks for no production version.
@@ -48,8 +61,8 @@
 
 # 2026-12-01
 
-* **Update**: [Progress](progress.md): the Lumio TV round and its test files.
-* **Update**: [Progress](progress.md): the Pixel 11 round, its two fixes and the test files on the phone.
+* **Update**: [Progress](progress.md): the Google TV round and its test files.
+* **Update**: [Progress](progress.md): the test phone round, its two fixes and the test files on the phone.
 * **Update**: [Progress](progress.md): DEV 1.15.0, its checks and the owner's hand-test checklist.
 * **Update**: [Progress](progress.md): the app switcher fix on Android and where it is verified.
 
@@ -68,7 +81,7 @@
 # 2026-11-29
 
 * **Update**: `budgets.json` and [Progress](progress.md): the Mac figures.
-* **Update**: [Progress](progress.md) and the new `budgets.json`: size, start-up and CPU figures for the Pixel and the TV (Mac pending), DEV loop times, TV screen sizes checked.
+* **Update**: [Progress](progress.md) and the new `budgets.json`: size, start-up and CPU figures for the test phone and the TV (Mac pending), DEV loop times, TV screen sizes checked.
 * **Update**: [Progress](progress.md): Windows releases as a beta from the next release (owner), until the owner's test on a real Windows machine.
 * **Update**: [Per-platform plan](plan-per-platform.md) and others: macOS is Apple Silicon only after 1.13.0 (owner); the Intel build, libVLC download and release job are removed, and an Intel Mac is never offered the arm64 installer.
 * **Update**: [Progress](progress.md): the test files on the devices listed, kept until development of JaiPlayer and StreamFlix is complete.
@@ -76,7 +89,7 @@
 * **Update**: [Progress](progress.md), [Release 1.13 plan](plan-release-1.13.md), [Benchmarks](benchmarks.md) data: 1.13.0 released and verified, `playback-v1.0.0` tagged.
 * **Creation**: [Benchmarks](benchmarks.md): one data file of every recorded measurement and the private page that shows it, updated at each release.
 * **Update**: [Android playback CPU](plan-android-cpu.md), [Progress](progress.md): compile test builds the same way; a parallel measuring script recorded as a task.
-* **Update**: [Progress](progress.md), [Release 1.13 plan](plan-release-1.13.md), [macOS playback](plan-macos-playback.md), [Android playback CPU](plan-android-cpu.md): the 1.13.0 candidate checked on the Mac, Pixel 11 and Lumio TV against 1.12.1; the Android 4× check closed.
+* **Update**: [Progress](progress.md), [Release 1.13 plan](plan-release-1.13.md), [macOS playback](plan-macos-playback.md), [Android playback CPU](plan-android-cpu.md): the 1.13.0 candidate checked on the Mac, test phone and Google TV against 1.12.1; the Android 4× check closed.
 * **Update**: [Playback contract](playback-contract.md): desktop plays pinned streams through a loopback proxy (owner's approval); [Playback module](playback-module.md), [Release 1.13 plan](plan-release-1.13.md) and [Progress](progress.md) updated.
 * **Update**: [Playback contract](playback-contract.md): request headers for pinned servers, semver rules, the desktop evaluation and sizes (StreamFlix hand-off); [Release 1.13 plan](plan-release-1.13.md): the module tag comes with this release.
 * **Update**: [Progress](progress.md): checkpoint for the 1.13.0 candidate.
@@ -94,33 +107,33 @@
 * **Update**: [Smooth playback](smoothness.md): the speed test measures the sound that comes out (libVLC counts empty time-stretcher blocks as lost); 5.1 at high speed loses no sound.
 * **Update**: [Smooth playback](smoothness.md): the 5.1 lost-buffer count at 2× and faster measured (no sound missing), one fix attempt not solved, options listed.
 * **Update**: [macOS playback](plan-macos-playback.md): start time and memory measured with the video layer on, off and 1.11.3 (no regression); memory breakdown and start timeline; the video layer's held frames fixed (about 115 MB at 4K); ranked list for the next release.
-* **Update**: [Android playback CPU](plan-android-cpu.md), [Progress](progress.md): VLC rerun at 1× on the Pixel, two more 4K and HDR rounds, TV stress run with balanced seeks, DTS on the TV.
-* **Update**: [Progress](progress.md), [macOS playback](plan-macos-playback.md), [Android playback CPU](plan-android-cpu.md), [Smooth playback](smoothness.md): the final DEV build (`15c62f7`) tested on the Mac, Pixel 11 and Lumio Google TV against VLC, IINA and MX Player; lost audio buffers with 5.1 sound at 2× and faster recorded as open (also in 1.11.3).
+* **Update**: [Android playback CPU](plan-android-cpu.md), [Progress](progress.md): VLC rerun at 1× on the test phone, two more 4K and HDR rounds, TV stress run with balanced seeks, DTS on the TV.
+* **Update**: [Progress](progress.md), [macOS playback](plan-macos-playback.md), [Android playback CPU](plan-android-cpu.md), [Smooth playback](smoothness.md): the final DEV build (`15c62f7`) tested on the Mac, test phone and Google TV against VLC, IINA and MX Player; lost audio buffers with 5.1 sound at 2× and faster recorded as open (also in 1.11.3).
 * **Update**: [Progress](progress.md), [macOS playback](plan-macos-playback.md): green strip fixed (only the visible picture is drawn or shown); Picture-in-Picture held back from 1.12.0 (picture misplaced in the PiP window on macOS); phone PiP and the TV checked.
 * **Update**: [macOS playback](plan-macos-playback.md), [Smooth playback](smoothness.md), [Module layout](module-layout.md), [Progress](progress.md): the macOS native video layer (route A) built: AVSampleBufferDisplayLayer under the window, HDR metadata from MP4 and Matroska, frames skipped above the display rate, frame-shader fallback; measured.
 * **Update**: [Playback plan](plan-playback.md), [macOS playback](plan-macos-playback.md), [Progress](progress.md): Gate 3 go, the owner approved route A of the native video layer trial for the full macOS implementation.
 
 # 2026-11-28
 
-* **Update**: [Audio codec compatibility](plan-audio-codecs.md): the Dolby decoder tested on the Pixel 11 (20-minute run) and emulators.
+* **Update**: [Audio codec compatibility](plan-audio-codecs.md): the Dolby decoder tested on the test phone (20-minute run) and emulators.
 * **Update**: [macOS playback](plan-macos-playback.md): native video layer and true HDR trial (routes A AVSampleBufferDisplayLayer, B Metal EDR layer, C libVLC caopengllayer): measurements, checks, go/no-go, route A recommended; true HDR not measurable on this Mac's display.
 * **Update**: [Audio codec compatibility](plan-audio-codecs.md), [Third-party licences](licences.md), [Module layout](module-layout.md): AC-3 and E-AC-3 software decoder added in `:shared:ffmpeg` (new dependency: FFmpeg 6.0.1 source, built here, LGPL-2.1; no new Maven artifact, `media3-decoder` already comes with ExoPlayer). Needed because some devices have no working Dolby decoder; adds 0.66 MB per processor type.
-* **Add**: [Audio codec compatibility](plan-audio-codecs.md): P1-A matrix (8 codecs, Pixel 11, emulators, macOS), options and recommendation.
+* **Add**: [Audio codec compatibility](plan-audio-codecs.md): P1-A matrix (8 codecs, test phone, emulators, macOS), options and recommendation.
 * **Update**: [macOS playback](plan-macos-playback.md), [Smooth playback](smoothness.md), [Playback plan](plan-playback.md), [Progress](progress.md): HDR to SDR tone mapping on desktop (P0-B): cause, colour test, comparison with VLC, cost, and what true HDR output needs.
 * **Update**: [Playback plan](plan-playback.md): the owner's player principles (platform hardware path first, no CPU/GPU frame copies, custom paths only for a measured reason).
 * **Update**: [Playback plan](plan-playback.md), [Progress](progress.md): the owner's completion criteria, tracked as open or done; phase P2-M added.
-* **Update**: [Android playback CPU](plan-android-cpu.md): the Pixel 11 Dolby failure (cause, also in 1.11.3) and the fix that keeps the video playing.
+* **Update**: [Android playback CPU](plan-android-cpu.md): the test phone Dolby failure (cause, also in 1.11.3) and the fix that keeps the video playing.
 * **Add**: [Playback plan](plan-playback.md): the owner-approved phases and gates, P0 started (Android Dolby audio, macOS HDR colour); it replaces the playback optimization brief.
-* **Update**: [Android playback CPU](plan-android-cpu.md): JaiPlayer DEV against VLC and MX Player on the Pixel 11 (CPU, memory, dropped frames, start, size, stress); 5.1 AC-3 and E-AC-3 stop playback in JaiPlayer.
+* **Update**: [Android playback CPU](plan-android-cpu.md): JaiPlayer DEV against VLC and MX Player on the test phone (CPU, memory, dropped frames, start, size, stress); 5.1 AC-3 and E-AC-3 stop playback in JaiPlayer.
 * **Update**: [macOS playback](plan-macos-playback.md): JaiPlayer DEV against VLC and IINA on 1080p60, Blu-ray-style and 4K HDR files.
 * **Add**: [macOS playback](plan-macos-playback.md): Job 2 measured: P010 cuts app CPU on 4K 10-bit from 51 to 34 %; 16-bit planar from software decoding measured worse and was dropped.
 * **Update**: [Smooth playback](smoothness.md): VideoToolbox's 10-bit video stays 10-bit (P010) in the desktop frame path; 10-bit software decoding is converted to 8-bit as before, since 16-bit planar frames measured worse.
 * **Update**: [Progress](progress.md): DEV builds of run 46108381085, the playback optimization brief's Job 1 done.
 * **Update**: [Android playback CPU](plan-android-cpu.md): Phase 2 results: steps 1, 2 and 4 no measurable change (not kept), step 3 not done (it would silence a chosen effect until the next seek), step 5 kept (profileable release builds) with a trace showing an uncompiled fresh install; compiled, JaiPlayer equals MX's pipeline; rule: compile every player before comparing.
 * **Update**: [Android playback CPU](plan-android-cpu.md) (Job 1 of the brief "Playback Optimization and StreamFlix Readiness"): the "MX Player 4× more efficient" claim corrected (app-only CPU; whole device the two are level), the rule to compare players on the whole device, the decoders confirmed hardware by their flags, Phase 2 replaced by Job 3; [Progress](progress.md) points to it.
-* **Update**: [Android CPU optimization](plan-android-cpu.md): Phase 2 proposed, six steps, each A/B tested on the Pixel 11, waiting for the owner's approval.
-* **Update**: [Android CPU optimization](plan-android-cpu.md): whole-device CPU on the Pixel 11, JaiPlayer 139–151 % against MX Player 157–177 % (MX's pipeline runs in mediaserver); 4K HEVC 10-bit decodes in hardware.
-* **Add**: [Android CPU optimization](plan-android-cpu.md): the owner's brief, the measurement method, the Pixel 11 baseline, what is ruled out and what is left of Phase 1.
+* **Update**: [Android CPU optimization](plan-android-cpu.md): Phase 2 proposed, six steps, each A/B tested on the test phone, waiting for the owner's approval.
+* **Update**: [Android CPU optimization](plan-android-cpu.md): whole-device CPU on the test phone, JaiPlayer 139–151 % against MX Player 157–177 % (MX's pipeline runs in mediaserver); 4K HEVC 10-bit decodes in hardware.
+* **Add**: [Android CPU optimization](plan-android-cpu.md): the owner's brief, the measurement method, the test phone baseline, what is ruled out and what is left of Phase 1.
 * **Update**: [DEV variant](dev-variant.md): the macOS DEV app claims video and audio files at rank Alternate like production, so Finder's Open With and `open -a` play the file (before, DEV started with no window).
 * **Update**: [Smooth playback](smoothness.md): Skia's GPU texture cache limited to 64 MB (187 to 237 MB less memory while playing on macOS). [Bundled libVLC](plan-bundled-vlc-and-plugins.md): 99 plugins the app never uses left out (194 kept), and the macOS app no longer carries the other chip's Skia library: the arm64 dmg goes from 103.4 to 80.5 MB.
 

@@ -10,6 +10,10 @@ plugins {
     alias(libs.plugins.android.kmp.library)
 }
 
+// DEV builds (-PksVariant=dev) carry the built-in self-test (specs/self-test.md): its code, its clip and the ks-utility helper are
+// compiled in only then. A production build gets the stub folder src/desktopProd, so it holds none of it and ignores KS_SELFTEST.
+val dev = providers.gradleProperty("ksVariant").orNull == "dev"
+
 kotlin {
     jvmToolchain(17)
 
@@ -53,8 +57,21 @@ kotlin {
                 implementation(libs.jna)
                 implementation(libs.kotlinx.coroutines.swing)
             }
+            if (dev) {
+                kotlin.srcDir("src/desktopDev/kotlin")
+                // The generated clip and the settings of an earlier release (selftest/resources/selftest).
+                resources.srcDir("selftest/resources")
+                dependencies { implementation(libs.ks.selftest) }
+            } else {
+                kotlin.srcDir("src/desktopProd/kotlin")
+            }
         }
         val desktopTest by getting {
+            if (dev) {
+                kotlin.srcDir("src/desktopDevTest/kotlin")
+                // The plain part of the Android self-test: its TV remote is tested here on the real TV screens.
+                kotlin.srcDir("selftest/common/kotlin")
+            }
             dependencies {
                 implementation(libs.kotlinx.coroutines.test)
                 // Skia's native library for this machine, so tests can draw video frames (VideoColourTest).
@@ -114,8 +131,19 @@ compose.resources {
     )
 }
 
+// The tests play with the libVLC that :desktop:mac:bundleVlc copies, when it is there: never from a half-copied folder.
+// Only a Mac has that task, and naming a missing one stops the build (found by CI on Linux).
+if (System.getProperty("os.name").startsWith("Mac")) {
+    tasks.matching { it.name == "desktopTest" }.configureEach { mustRunAfter(":desktop:mac:bundleVlc") }
+}
+
 // The libVLC integration test plays the file named by JAIPLAYER_TEST_MEDIA, when set.
 tasks.withType<Test>().configureEach {
+    // The interface tests start AWT, which on macOS makes the test process the active app and takes the
+    // keyboard from whoever is working. As a background app it never does.
+    systemProperty("apple.awt.UIElement", "true")
+    // SelfTestCompiledOutTest: the build under test is a DEV build or it is not.
+    systemProperty("ks.variant.dev", dev.toString())
     listOf("JAIPLAYER_TEST_MEDIA", "JAIPLAYER_VLC_LOG").forEach { name ->
         providers.environmentVariable(name).orNull?.let { environment(name, it) }
     }

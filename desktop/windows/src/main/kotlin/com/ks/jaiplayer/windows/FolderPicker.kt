@@ -23,7 +23,7 @@ internal object FolderPicker {
             val result = runCatching { show(hwnd) }
             javax.swing.SwingUtilities.invokeLater {
                 result.fold(onSuccess = onPicked, onFailure = {
-                    System.err.println("KS JaiPlayer: the Windows folder picker is not available ($it)")
+                    System.err.println("JaiPlayer: the Windows folder picker is not available ($it)")
                     onPicked(fallback())
                 })
             }

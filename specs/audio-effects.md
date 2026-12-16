@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: Audio effects
-description: The audio presets, bass and dialogue controls and custom equalizer of KS JaiPlayer, how each platform applies them, their limits, and how they are tested.
+description: The audio presets, bass and dialogue controls and custom equalizer of JaiPlayer, how each platform applies them, their limits, and how they are tested.
 tags: [audio, equalizer, dialogue, plugin, android, google-tv, macos, windows]
 ---
 

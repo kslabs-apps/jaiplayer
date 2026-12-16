@@ -34,7 +34,7 @@ fun metricsFor(form: FormFactor) = when (form) {
 }
 
 /**
- * KS JaiPlayer's colours: near-black in the dark scheme so video stands out; the player screen always uses it. [JaiTheme] takes the system's colours
+ * JaiPlayer's colours: near-black in the dark scheme so video stands out; the player screen always uses it. [JaiTheme] takes the system's colours
  * instead outside the player where the platform offers them (Material You on Android 12+).
  */
 val darkColors = darkColorScheme(

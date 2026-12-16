@@ -65,7 +65,7 @@ class MacIntegration : DesktopIntegration {
                 }
             }
             utilities.getMethod("addGestureListenerTo", javax.swing.JComponent::class.java, gestureListener).invoke(null, root, self)
-        }.onFailure { System.err.println("KS JaiPlayer: trackpad pinch unavailable: $it") }
+        }.onFailure { System.err.println("JaiPlayer: trackpad pinch unavailable: $it") }
     }
 
     private var dockItems: Triple<java.awt.MenuItem, java.awt.MenuItem, java.awt.MenuItem>? = null
@@ -120,7 +120,7 @@ class MacIntegration : DesktopIntegration {
             if (on) {
                 val id = IntByReference()
                 val type = CF.string("PreventUserIdleDisplaySleep")
-                val reason = CF.string("KS JaiPlayer is playing a video")
+                val reason = CF.string("JaiPlayer is playing a video")
                 if (IOKit.INSTANCE.IOPMAssertionCreateWithName(type, ASSERTION_LEVEL_ON, reason, id) == 0) assertion = id.value
                 CF.release(type); CF.release(reason)
             } else {

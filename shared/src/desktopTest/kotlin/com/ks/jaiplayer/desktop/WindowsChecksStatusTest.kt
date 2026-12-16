@@ -1,5 +1,6 @@
 package com.ks.jaiplayer.desktop
 
+import com.ks.jaiplayer.text
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -16,7 +17,7 @@ class WindowsChecksStatusTest {
     // issue: JP-030
     @Test
     fun theChecksScriptWritesARunBoundFinalStatusLineThroughATmpFileEvenWhenItCrashes() {
-        val script = File(root, "scripts/windows/jp-checks.ps1").readText()
+        val script = File(root, "scripts/windows/jp-checks.ps1").text()
         assertContains(script, "[string]\$RunId = 'manual'")
         assertContains(script, "runId = \$RunId; result = \$result")
         assertContains(script, "'FAIL'")

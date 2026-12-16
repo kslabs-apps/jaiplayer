@@ -94,7 +94,7 @@ internal class ThumbBar private constructor(
                     }
                 }, onTaskbarButtonCreated = bar::taskbarButtonCreated)
                 bar
-            }.onFailure { System.err.println("KS JaiPlayer: taskbar buttons are not available ($it)") }.getOrNull()
+            }.onFailure { System.err.println("JaiPlayer: taskbar buttons are not available ($it)") }.getOrNull()
         }
 
         private fun call(obj: Pointer, slot: Int, vararg args: Any?): Int {

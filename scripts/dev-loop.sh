@@ -9,7 +9,7 @@
 #   --ci [<run>]  nothing built here: wait for the CI DEV build of this commit (or the run given),
 #                 check its files against SHA256SUMS, install them and open each once
 #
-# Changes are counted from origin/dev (KS_BASE picks another commit), committed or not.
+# Changes are counted from origin/main (KS_BASE picks another commit), committed or not.
 # Installs run side by side. Local Android builds need the DEV signing key: KS_DEV_SIGNING, a
 # properties file outside the repository (default ~/.ks/jaiplayer-dev-signing.properties, else
 # ~/.ks/dev-signing.properties). Its values are never printed. CI builds are already signed.
@@ -30,7 +30,7 @@ for arg in "$@"; do
 done
 
 # ---- What changed -------------------------------------------------------------------------------
-base="${KS_BASE:-origin/dev}"
+base="${KS_BASE:-origin/main}"
 changed="$( { git diff --name-only "$base" --; git ls-files --others --exclude-standard; } | sort -u)"
 
 shared_tests= mac= phone= tv= windows=
@@ -111,7 +111,7 @@ forget_app() { # <a .app of ours that is no longer needed>
 }
 
 install_mac() { # <the .app> <open it once: 1 or empty>
-    local app_name="KS JaiPlayer DEV.app"
+    local app_name="JaiPlayer DEV.app"
     local home="${HOME:?HOME is not set}"
     [[ "$home" == /Users/* && "$home" != *".."* ]] || { echo "unexpected HOME: $home" >&2; return 1; }
     local dest="$home/Applications/aiDevTest"
@@ -125,7 +125,7 @@ install_mac() { # <the .app> <open it once: 1 or empty>
     if pgrep -f "$running" > /dev/null; then
         osascript -e 'tell application id "com.ks.jaiplayer.dev" to quit' || true
         for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$running" > /dev/null || break; sleep 0.5; done
-        ! pgrep -f "$running" > /dev/null || { echo "KS JaiPlayer DEV is still running: quit it and run again." >&2; return 1; }
+        ! pgrep -f "$running" > /dev/null || { echo "JaiPlayer DEV is still running: quit it and run again." >&2; return 1; }
     fi
     # The app replaced is kept aside only until the new one is in place, and comes back if the copy
     # fails. Checked by hand: a caller may test this function, which turns "stop on error" off in it.
@@ -181,7 +181,7 @@ phase() { echo "== $1 ($((SECONDS - start))s so far)"; }
 # ---- A CI DEV build -----------------------------------------------------------------------------
 if [[ -n "$ci" ]]; then
     if [[ -z "$ci_run" ]]; then
-        ci_run="$(gh run list --workflow release.yml --branch dev --event workflow_dispatch \
+        ci_run="$(gh run list --workflow release.yml --branch "$(git branch --show-current)" --event workflow_dispatch \
             --commit "$(git rev-parse HEAD)" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
         [[ -n "$ci_run" ]] || { echo "No CI DEV build of this commit." >&2; exit 1; }
     fi
@@ -218,7 +218,7 @@ if [[ -n "$ci" ]]; then
             local mount="$dir/mount" failed=0
             mkdir -p "$mount"
             hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg" > /dev/null
-            install_mac "$mount/KS JaiPlayer DEV.app" 1 || failed=1
+            install_mac "$mount/JaiPlayer DEV.app" 1 || failed=1
             hdiutil detach "$mount" > /dev/null
             return $failed
         }
@@ -280,6 +280,6 @@ apk_in() { find "$1/build/outputs/apk/release" -name '*.apk' | head -n 1; }
 phase "Install"
 if [[ -n "$phone" ]]; then apk="$(apk_in mobile/android)"; in_parallel phone install_apk "$phone_serial" "$apk" ""; fi
 if [[ -n "$tv" ]]; then apk="$(apk_in tv/google-tv)"; in_parallel tv install_apk "$tv_serial" "$apk" ""; fi
-if [[ -n "$mac" ]]; then in_parallel mac install_mac "desktop/mac/build/compose/binaries/main/app/KS JaiPlayer DEV.app" ""; fi
+if [[ -n "$mac" ]]; then in_parallel mac install_mac "desktop/mac/build/compose/binaries/main/app/JaiPlayer DEV.app" ""; fi
 wait_for_installs || exit 1
 phase "Done"

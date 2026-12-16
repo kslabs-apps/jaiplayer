@@ -45,17 +45,17 @@ compose.desktop {
         mainClass = "com.ks.jaiplayer.windows.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
-            packageName = if (dev) "KS JaiPlayer DEV" else "KS JaiPlayer"
+            packageName = if (dev) "JaiPlayer DEV" else "JaiPlayer"
             packageVersion = installerVersion
-            description = "KS JaiPlayer, a media player"
+            description = "JaiPlayer, a media player"
             vendor = "KS-Suite"
             appResourcesRootDir.set(layout.buildDirectory.dir("vlc-resources"))
             // jdk.accessibility lets Narrator and NVDA read the app (Java Access Bridge).
             modules("java.prefs", "java.desktop", "jdk.unsupported", "jdk.accessibility", "jdk.crypto.ec")
             windows {
                 menu = true
-                menuGroup = "KS-Suite"
-                // KS JaiPlayer's icon, 16 to 256 px.
+                menuGroup = "KS Labs"
+                // JaiPlayer's icon, 16 to 256 px.
                 iconFile.set(project.file(if (dev) "packaging/icon-dev.ico" else "packaging/icon.ico"))
                 shortcut = true
                 dirChooser = true

@@ -110,9 +110,13 @@ internal fun atLeastMinimum(size: androidx.compose.ui.unit.DpSize, scale: Float)
     return androidx.compose.ui.unit.DpSize(size.width.coerceAtLeast(w.dp), size.height.coerceAtLeast(h.dp))
 }
 
-/** The Windows scale of the screen the window is on (1 when unknown). */
+/** The window's own units per dp on the screen it is on: the Windows scale, 1 on a Mac and when unknown. */
 internal fun screenScale(frame: java.awt.Window): Float =
-    runCatching { frame.graphicsConfiguration.defaultTransform.scaleX.toFloat() }.getOrDefault(1f).takeIf { it >= 1f } ?: 1f
+    unitsPerDp(runCatching { frame.graphicsConfiguration.defaultTransform.scaleX.toFloat() }.getOrDefault(1f))
+
+/** [drawn]: how many pixels the screen draws per unit, which on a Retina Mac is 2 although a unit is a point (JP-041). */
+internal fun unitsPerDp(drawn: Float, mac: Boolean = System.getProperty("os.name").startsWith("Mac")): Float =
+    if (mac || !(drawn >= 1f)) 1f else drawn
 
 /**
  * The shortcut handler for the whole window (JP-015): it sees every key whatever has the focus, so a shortcut

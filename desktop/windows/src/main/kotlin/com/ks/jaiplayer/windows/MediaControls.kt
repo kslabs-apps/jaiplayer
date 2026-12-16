@@ -145,7 +145,7 @@ internal class MediaControls private constructor(
                 }
                 check(call(smtc, SMTC_ADD_BUTTON_PRESSED, handler, token))
                 controls
-            }.onFailure { System.err.println("KS JaiPlayer: Windows media controls are not available ($it)") }.getOrNull()
+            }.onFailure { System.err.println("JaiPlayer: Windows media controls are not available ($it)") }.getOrNull()
         }
 
         private val combase: NativeLibrary by lazy { NativeLibrary.getInstance("combase") }

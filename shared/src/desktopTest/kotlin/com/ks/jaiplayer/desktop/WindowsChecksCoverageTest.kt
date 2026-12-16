@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import com.ks.jaiplayer.text
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -31,7 +32,7 @@ import kotlin.test.assertTrue
  */
 class WindowsChecksCoverageTest {
     private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "scripts/windows/jp-checks.ps1").exists() }
-    private val script by lazy { File(root, "scripts/windows/jp-checks.ps1").readText() }
+    private val script by lazy { File(root, "scripts/windows/jp-checks.ps1").text() }
 
     /** The script's JP-027 rule on its two samples (jp-checks.ps1, Case 'JP-027'): true, or why not. */
     private fun judge(first: StateReport.Playback?, second: StateReport.Playback?, firstProblem: String?, secondProblem: String?, name: String): Any = when {
@@ -153,7 +154,7 @@ class WindowsChecksCoverageTest {
         // Blocked cases are counted in both endings, so a crash or a partial run can never PASS.
         assertEquals(2, Regex("Close-Coverage\\s*\\n?\\s*}|Close-Coverage }").findAll(script).count())
         // Only DEV builds are ever removed.
-        assertContains(script, "\$_.DisplayName -like 'KS JaiPlayer DEV*'")
+        assertContains(script, "\$_.DisplayName -like '*JaiPlayer DEV*'")
     }
 
     /** With the libVLC the app bundles (`./gradlew :desktop:mac:bundleVlc`, or JAIPLAYER_TEST_VLC), the clip really plays; skipped without it. */

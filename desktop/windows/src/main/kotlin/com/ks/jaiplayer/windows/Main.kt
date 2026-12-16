@@ -10,10 +10,12 @@ import java.util.Locale
 
 /** Windows entry point: the file ("Open with") or web link to play comes as a command-line argument. */
 fun main(args: Array<String>) {
+    com.ks.jaiplayer.desktop.prepareSelfTestProcess()
     val files = com.ks.jaiplayer.desktop.commandLineFiles(args)
     val links = args.filter(::isWebLink)
     // A second launch passes its files and links to the running window and ends here.
-    if (!SingleInstance.claim(files, links)) return
+    // A self-test run (DEV build, KS_SELFTEST=1) is its own instance and neither claims nor hands over (no files of the owner's DEV app are touched).
+    if (!com.ks.jaiplayer.desktop.selfTestActive() && !SingleInstance.claim(files, links)) return
     // Swing parts (dialogs, the fallback folder chooser) take the Windows look.
     runCatching { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()) }
     runDesktopApp(
