@@ -132,7 +132,10 @@ compose.resources {
 }
 
 // The tests play with the libVLC that :desktop:mac:bundleVlc copies, when it is there: never from a half-copied folder.
-tasks.matching { it.name == "desktopTest" }.configureEach { mustRunAfter(":desktop:mac:bundleVlc") }
+// Only a Mac has that task, and naming a missing one stops the build (found by CI on Linux).
+if (System.getProperty("os.name").startsWith("Mac")) {
+    tasks.matching { it.name == "desktopTest" }.configureEach { mustRunAfter(":desktop:mac:bundleVlc") }
+}
 
 // The libVLC integration test plays the file named by JAIPLAYER_TEST_MEDIA, when set.
 tasks.withType<Test>().configureEach {
