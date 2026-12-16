@@ -1,0 +1,5 @@
+{
+  "app": "ks-jaiplayer",
+  "targets": ["android-phone","google-tv","windows","macos"],
+  "agents": ["android-phone-agent","google-tv-agent","windows-desktop-agent","macos-desktop-agent"]
+}

@@ -1,0 +1,45 @@
+{
+  "about": "KS JaiPlayer's size, start-up and CPU figures (KS-Suite specs/performance-budgets.md, step 1: measuring only; no budget is confirmed yet). Bytes, milliseconds, and CPU in percent of one core.",
+  "updated": "2026-11-29",
+  "testFile": "Sintel-ac3+aac-2min.mkv (on the devices as sintel-1080p-2min.mkv): H.264 1920x818 24 fps, AC-3 (default) and AAC, 120 s",
+  "budgets": {
+    "androidApk": 3258196,
+    "googleTvApk": 3262480,
+    "macosArm64Dmg": 85857257,
+    "windowsMsi": 82367326
+  },
+  "sizes": {
+    "production v1.13.0": { "androidApk": 3258196, "googleTvApk": 3262480, "macosArm64Dmg": 85857257, "windowsMsi": 82367326 },
+    "dev 1.13.1-dev+0fc0b2a (CI run 46286659852)": { "androidApk": 3258900, "googleTvApk": 3262997, "macosArm64Dmg": 83481235, "windowsMsi": 82351670 }
+  },
+  "methods": {
+    "build": "CI DEV build 1.13.1-dev+0fc0b2a, installed from run 46286659852",
+    "coldStart": "am force-stop, then am start -W of the launcher activity, TotalTime; median of 5, in both compile states",
+    "openFile": "force-stopped app opens the test file by ACTION_VIEW, fully compiled (speed); median of 5. activity: am start -W TotalTime. soundStart: from the launch to the app's audio player reporting started in dumpsys audio, used for time to first frame (the release build logs no first video frame)",
+    "cpu": "the app process's CPU time from /proc/<pid>/stat over 60 s; idle: home screen, after 20 s; playback: after 12 s; device: busy time of all cores from /proc/stat",
+    "mac": "on battery, sound muted, screen unlocked, nobody using it, default window 1120x720; coldStart: launch to the window existing, median of 5; firstFrame: JAIPLAYER_PERF firstFrameMs opening the file from the command line, median of 5; cpu: process CPU time from ps over 60 s after 20 s (VTDecoderXPCService apart); load average 2.9 before and 8.2 after, cause not traced",
+    "notMeasured": "decoder and system processes are not in the app figure; one session per device"
+  },
+  "devices": {
+    "Pixel 11, Android 17": {
+      "date": "2026-11-29",
+      "coldStartMs": { "speed-profile": 118, "speed": 119 },
+      "openFileMs": { "activity": 160, "soundStart": 351 },
+      "cpuPercentOfOneCore": { "idleApp": 0.2, "idleDevice": 47.7, "playbackApp": 24.0, "playbackDevice": 102.3 }
+    },
+    "Lumio Vision TV, Android 14": {
+      "date": "2026-11-29",
+      "coldStartMs": { "speed-profile": 539, "speed": 604 },
+      "openFileMs": { "activity": 724, "soundStart": 844 },
+      "cpuPercentOfOneCore": { "idleApp": 0.2, "idleDevice": 23.0, "playbackApp": 17.8, "playbackDevice": 96.8 }
+    },
+    "MacBook (Apple silicon), macOS 27.2.1": {
+      "date": "2026-11-29",
+      "installedAppBytes": 204341248,
+      "coldStartMs": 1000,
+      "firstFrameMs": 1291,
+      "firstFrameMsRuns": [3239, 1291, 1389, 1007, 909],
+      "cpuPercentOfOneCore": { "idleApp": 1.1, "playbackApp": 10.9, "playbackVideoDecoder": 3.7 }
+    }
+  }
+}

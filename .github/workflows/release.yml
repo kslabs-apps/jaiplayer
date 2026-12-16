@@ -1,0 +1,78 @@
+name: Release
+
+# The release workflow is shared by every KS-Suite Kotlin app and lives in ks-utility
+# (specs/release-workflow.md there). This file only names KS JaiPlayer's platforms.
+#
+#   Tag push vMAJOR.MINOR.PATCH   Builds the signed APK (phone + Google TV), the macOS dmg and the
+#                                 Windows msi, then publishes the GitHub Release.
+#   Manual run (rehearsal)        Builds and checks everything for the version given; never publishes.
+
+on:
+  push:
+    # vX.Y.Z releases every platform; android-, google-tv-, mac-, windows-vX.Y.Z only that one.
+    # playback-vX.Y.Z versions the playback module (specs/playback-contract.md) and builds nothing.
+    tags: ["v*.*.*", "*-v*.*.*", "!playback-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to rehearse, X.Y.Z. Builds everything, releases nothing."
+        required: true
+        type: string
+      platform:
+        description: "Platform to rehearse: all, android, google-tv, mac or windows."
+        required: false
+        default: "all"
+        type: string
+      production-commit:
+        description: "Production rehearsal: full commit SHA on dev or main (empty: DEV build)."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+# A newer DEV build of the same platform replaces the one still running; a tag release and a
+# production rehearsal are never cancelled.
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.platform || 'all' }}-${{ inputs.production-commit && 'rehearsal' || 'dev' }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && !inputs.production-commit }}
+
+jobs:
+  release:
+    # @main is always ks-utility's newest release. @dev only while a DEV build tries ks-utility's
+    # unreleased dev (ks-suite-check refuses @dev in a tag release).
+    uses: kslabs-apps/ks-utility/.github/workflows/kotlin-app-release.yml@main
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      version: ${{ inputs.version }}
+      platform: ${{ inputs.platform || 'all' }}
+      production-commit: ${{ inputs.production-commit }}
+      app-name: ks-jaiplayer
+      display-name: KS JaiPlayer
+      android-module: ":mobile:android"
+      tv-module: ":tv:google-tv"
+      play-build-type: "play"
+      mac-module: ":desktop:mac"
+      windows-module: ":desktop:windows"
+      # Windows is no longer a Beta (owner, 2026-12-06; the hands-on pass is in specs/progress.md).
+      beta-platforms: ""
+      known-limits: |
+        mac: Needs a Mac with Apple Silicon; 1.13.0 is the last version for Intel Macs.
+      test-tasks: ":shared:desktopTest :shared:check"
+      desktop-test-tasks: ":shared:desktopTest"
+      ci-workflow: "ci.yml"
+      ci-tested: "android"
+      size-budgets: "specs/budgets.json"
+      # DEV builds only: the pinned downloads kept between runs, each checked by SHA-256 on every
+      # use. A production build uses no cache.
+      native-cache-paths: |
+        build/vlc-download
+        ks-utility/kotlin/playback-engine/build/ffmpeg-download
+      native-cache-files: |
+        ks-utility/kotlin/playback-engine/bundled-vlc.gradle.kts
+        ks-utility/kotlin/playback-engine/ffmpeg/build-ffmpeg.sh
+    secrets: inherit

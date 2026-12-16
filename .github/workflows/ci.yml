@@ -1,0 +1,43 @@
+name: CI
+
+# Lightweight CI on ubuntu-24.04 for every push to dev (skipping docs-only pushes), pull
+# request, and manual run: runs ks-suite-check and `:shared:desktopTest :shared:check` (the
+# Linux test-tasks that release.yml can skip via ci-workflow/ci-tested when CI passed for HEAD).
+# Runner images are named versions and actions are pinned to a full commit SHA.
+
+on:
+  push:
+    branches: [dev]
+    paths-ignore: ["specs/**", "**/*.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/dev' }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Shared tests and checks
+        run: ./gradlew --no-daemon :shared:desktopTest :shared:check
