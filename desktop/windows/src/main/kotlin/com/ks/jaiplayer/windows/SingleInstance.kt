@@ -10,7 +10,7 @@ import java.net.Socket
 import java.nio.channels.FileLock
 
 /**
- * One KS JaiPlayer at a time on Windows: a second launch (double click in Explorer, "Open with")
+ * One JaiPlayer at a time on Windows: a second launch (double click in Explorer, "Open with")
  * hands its files and web links to the running app over a socket on this computer only, and exits; the running
  * window opens them and comes to the front. The first instance holds a lock file in the user's
  * app-data folder and writes the socket's port next to it.

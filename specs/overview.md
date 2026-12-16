@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: Overview
-description: What KS JaiPlayer is for, the platforms it runs on and its tech stack.
+description: What JaiPlayer is for, the platforms it runs on and its tech stack.
 tags: [overview, platform, stack]
 ---
 

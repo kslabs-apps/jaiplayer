@@ -1,4 +1,4 @@
-# KS JaiPlayer
+# JaiPlayer
 
 [Read in English](README.md) · हिंदी
 
@@ -6,7 +6,7 @@
 
 ## यह क्या करता है
 
-KS JaiPlayer आपके फ़ोन, टीवी या कंप्यूटर पर वीडियो और ऑडियो फ़ाइलें चलाता है। यह एक फ़ाइल या पूरी सीरीज़ (एपिसोड वाला फ़ोल्डर) खोलता है, याद रखता है कि आप कहां रुके थे, और सबटाइटल व ऑडियो ट्रैक चुनने देता है। यह मुफ़्त है, इसमें न विज्ञापन हैं और न ट्रैकिंग।
+JaiPlayer आपके फ़ोन, टीवी या कंप्यूटर पर वीडियो और ऑडियो फ़ाइलें चलाता है। यह एक फ़ाइल या पूरी सीरीज़ (एपिसोड वाला फ़ोल्डर) खोलता है, याद रखता है कि आप कहां रुके थे, और सबटाइटल व ऑडियो ट्रैक चुनने देता है। यह मुफ़्त है, इसमें न विज्ञापन हैं और न ट्रैकिंग।
 
 ## प्लेटफ़ॉर्म
 
@@ -21,7 +21,7 @@ KS JaiPlayer आपके फ़ोन, टीवी या कंप्यू�
 
 हर वर्शन [Releases पेज](https://github.com/kslabs-apps/jaiplayer/releases) पर है। हर रिलीज़ में एक `SHA256SUMS` फ़ाइल होती है। डाउनलोड जांचने के लिए उसकी चेकसम को उस फ़ाइल की लाइन से मिलाएं: macOS पर `shasum -a 256 <फ़ाइल>` चलाएं; Windows पर PowerShell में `Get-FileHash -Algorithm SHA256 <फ़ाइल>` चलाएं। दोनों एक जैसी होनी चाहिए।
 
-**macOS:** `.dmg` खोलें और **KS JaiPlayer** को **Applications** में खींचें। अगर macOS कहे कि ऐप खुल नहीं सकता, तो **System Settings → Privacy & Security** खोलें, KS JaiPlayer के आगे **Open Anyway** चुनें और पुष्टि करें।
+**macOS:** `.dmg` खोलें और **JaiPlayer** को **Applications** में खींचें। अगर macOS कहे कि ऐप खुल नहीं सकता, तो **System Settings → Privacy & Security** खोलें, JaiPlayer के आगे **Open Anyway** चुनें और पुष्टि करें।
 
 **Windows:** `.msi` चलाएं। अगर SmartScreen "Windows protected your PC" दिखाए, तो **More info → Run anyway** चुनें।
 
@@ -65,7 +65,7 @@ JaiPlayer में न विज्ञापन हैं, न एनालि�
 
 ## अनइंस्टॉल और डेटा कहां रहता है
 
-- **Windows:** **Settings → Apps → Installed apps → KS JaiPlayer → Uninstall।**
+- **Windows:** **Settings → Apps → Installed apps → JaiPlayer → Uninstall।**
 - **macOS:** ऐप को Bin में खींचें। सेटिंग्स `~/Library/Preferences/com.ks.jaiplayer.plist` में हैं; उन्हें हटाने के लिए वह फ़ाइल डिलीट करें।
 - **Android और Google TV:** किसी भी ऐप की तरह अनइंस्टॉल करें। उसकी सेटिंग्स भी साथ जाती हैं।
 - Windows पर ऐप की छोटी सेटिंग्स आपके अपने यूज़र अकाउंट में रहती हैं; अनइंस्टॉल से आपकी मीडिया फ़ाइलें नहीं छूई जातीं।

@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit
 
 /** macOS entry point: the system menu bar and Finder "Open With". Plays through the libVLC bundled in the app. */
 fun main(args: Array<String>) {
+    // A DEV build started with KS_SELFTEST=1 runs as an accessory app, so it never takes the focus; a production build does nothing here.
+    com.ks.jaiplayer.desktop.prepareSelfTestProcess()
     System.setProperty("apple.laf.useScreenMenuBar", "true")
     System.setProperty("apple.awt.application.name", com.ks.jaiplayer.desktop.DesktopVariant.appName)
 
@@ -24,7 +26,7 @@ fun main(args: Array<String>) {
         if (desktop.isSupported(Desktop.Action.APP_OPEN_FILE)) {
             desktop.setOpenFileHandler { event -> ExternalOpen.open(event.files) }
         }
-        // `open -a "KS JaiPlayer" <link>`, as another app hands over a stream.
+        // `open -a "JaiPlayer" <link>`, as another app hands over a stream.
         if (desktop.isSupported(Desktop.Action.APP_OPEN_URI)) {
             desktop.setOpenURIHandler { event -> ExternalOpen.openLinks(listOf(event.uri.toString())) }
         }

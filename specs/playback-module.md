@@ -1,13 +1,13 @@
 ---
 type: Specification
 title: Playback module
-description: The playback engine of KS JaiPlayer as a Gradle module that another app can include - its API, how to add it, and what the host app takes on.
+description: The playback engine of JaiPlayer as a Gradle module that another app can include - its API, how to add it, and what the host app takes on.
 tags: [playback, api, module, android, desktop]
 ---
 
 # Playback module
 
-`:shared:playback` (`shared/playback/`) is the part of KS JaiPlayer that plays media: used by the
+`:shared:playback` (`shared/playback/`) is the part of JaiPlayer that plays media: used by the
 app itself and by ks-streamflix. Targets: Android (phone and Google TV) and desktop (macOS,
 Windows). It has no screens, navigation, settings storage or plugins. Coordinates for a host:
 `com.ks.jaiplayer:playback`. Versions are tags `playback-vMAJOR.MINOR.PATCH`; **none yet** (the first,
@@ -31,7 +31,7 @@ Calls return at once and an engine never throws for media it cannot play: it rep
 
 **Limits (open):**
 - **HLS** plays on Android and Google TV (`media3-exoplayer-hls`, recognised by the `.m3u8` ending;
-  checked with a local server on a Pixel 11 and the phone and Google TV emulators). **DASH does not play on
+  checked with a local server on a test phone and the phone and Google TV emulators). **DASH does not play on
   Android** (it would need `media3-exoplayer-dash`).
 - Desktop plays http(s), HLS included (checked with a local server). A stream decodes in software,
   its colours are guessed from the picture's size (no HDR information is read), and a stream that

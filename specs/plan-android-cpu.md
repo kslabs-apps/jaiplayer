@@ -22,7 +22,7 @@ CPU, or the app plus the system media processes (`mediaserver`, the codec HAL `c
 The first comparison broke this rule: "MX Player is about 4× more CPU-efficient" counted the app
 process only and was wrong. No app-only CPU targets apply.
 
-## Comparison (Pixel 11, Android 17, 1080p60 H.264, 1×)
+## Comparison (test phone, Android 17, 1080p60 H.264, 1×)
 
 | | Whole device | Player pipeline |
 |---|---|---|
@@ -37,7 +37,7 @@ speed is set to 2× for all videos on that phone).
 
 - **Whole device** (the comparison figure): busy time of all CPUs from the first line of `/proc/stat`
   (total minus idle and iowait) over 20 s, divided by CLK_TCK (100): **percent of one core**, out of
-  700 % on the Pixel 11. The busiest processes in the same window from `top -b -n 2 -d 20 -s 9`.
+  700 % on the test phone. The busiest processes in the same window from `top -b -n 2 -d 20 -s 9`.
 - **App and threads** (where JaiPlayer's own time goes): `utime + stime` from `/proc/<pid>/stat` and
   `/proc/<pid>/task/*/stat` over 20 s, percent of one core.
 - Memory: TOTAL PSS from `dumpsys meminfo`.
@@ -52,7 +52,7 @@ speed is set to 2× for all videos on that phone).
 
 - From the next release: install each test build and compile it fully before measuring
   (`cmd package compile -m speed -f <package>`), the older build too. Start times compare only
-  within one mode: on the Lumio TV the same build starts in about 0.5 s under `speed-profile` and
+  within one mode: on the Google TV the same build starts in about 0.5 s under `speed-profile` and
   0.7 s under `speed`.
 
 ## Decoders: hardware, confirmed by the codec's flags
@@ -126,7 +126,7 @@ Release builds signed with a test key, installed next to DEV as `com.ks.jaiplaye
 Method rule from this: compile every player to the same state before comparing
 (`adb shell cmd package compile -m speed-profile -f <package>`; check with `dumpsys package dexopt`).
 
-## Against VLC and MX Player (Pixel 11, DEV `63e650c`)
+## Against VLC and MX Player (test phone, DEV `63e650c`)
 
 JaiPlayer DEV 1.12.0-dev+63e650c (CI build), VLC 3.7.2 and MX Player 3.5.3, each with its own
 defaults except VLC's saved 2× speed, set to 1×. Files: 75-second cuts, test pattern, all with AAC
@@ -161,44 +161,44 @@ the phone used 30–54 %.
   where the rest of the gap goes is not yet profiled.
 - **5.1 AC-3 and E-AC-3** stopped playback in this run; see below.
 
-## Final DEV build on the Pixel 11 and the Lumio Google TV (`15c62f7`)
+## Final DEV build on the test phone and the Google TV (`15c62f7`)
 
 Run [46211735737](https://github.com/kslabs-apps/jaiplayer/actions/runs/46211735737),
 2026-11-29, against VLC 3.7.2 and MX Player 3.5.3, method as below (20-second window, whole device,
 percent of one core), all three compiled `speed-profile`. Mean of two runs unless noted. MX Player's
 CPU is its app plus `mediaserver`.
 
-| Pixel 11 | JaiPlayer: device / app / memory / dropped | VLC | MX Player |
+| Test phone | JaiPlayer: device / app / memory / dropped | VLC | MX Player |
 |---|---|---|---|
 | 1080p60 H.264 | 135 % / 50 % / 155 MB / 0–2 | 135 % / 38 % / 181 MB / 26–37 (three runs) | 148 % / 12+35 % / 307 MB / 3–7 |
 | 1080p high bitrate | 113 % / 37 % / 155 MB / 0 | 84 % / 27 % / 191 MB / 0–27 (three runs) | 129 % / 11+24 % / 360 MB / 0–1 |
 | 4K HEVC 10-bit | 141 % (four runs: 179, 141, 124, 120) / 38 % / 154 MB / 0 | 92 % / 29 % / 200 MB / 30–31 | 127 % / 8+26 % / 288 MB / 0 |
 
-| Lumio Google TV (32-bit, Android 14) | JaiPlayer: device / app / memory | VLC | MX Player |
+| Google TV (32-bit, Android 14) | JaiPlayer: device / app / memory | VLC | MX Player |
 |---|---|---|---|
 | 1080p60 H.264 | 141 % / 48 % / 62 MB | 152 % / 27 % / 73 MB | 153 % / 8+30 % / 164 MB (one run) |
 | 1080p high bitrate | 112 % / 34 % / 61 MB | 81 % / 17 % / 82 MB | 107 % / 4+20 % / 171 MB |
 | 4K HEVC 10-bit | 111 % / 36 % / 62 MB | 98 % / 20 % / 89 MB | 118 % / 4+22 % / 165 MB |
 
-- **VLC on the Pixel** has a saved 2× speed; only runs reset to 1× (long press on its speed badge,
+- **VLC on the test phone** has a saved 2× speed; only runs reset to 1× (long press on its speed badge,
   checked in the media session) are counted. It was left at its saved speed.
-- **HDR10, device CPU:** Pixel 4K, two 20-second runs: JaiPlayer 144 % (2–6 frames dropped), MX
+- **HDR10, device CPU:** test phone 4K, two 20-second runs: JaiPlayer 144 % (2–6 frames dropped), MX
   Player 133 % (3–4), VLC 100 % (one run, about half as many frames composed). An earlier single
   10-second run (JaiPlayer 182 %) was higher than both. TV 4K and 1080p, one 10-second run each:
   JaiPlayer 98 and 102 %, VLC 133 and 141 %, MX Player 142 and 143 %. On the TV the video layer is
   BT.2020 PQ, composed by the hardware composer (BT.709 for SDR files); the HDR picture itself is
   for the owner's eyes.
-- **Start:** Pixel, `VIEW` intent to first audio event, three rounds of two files: JaiPlayer
+- **Start:** test phone, `VIEW` intent to first audio event, three rounds of two files: JaiPlayer
   0.33–0.48 s, VLC 0.35–0.43 s, MX Player 0.57–0.69 s. TV, time to the first screen: JaiPlayer
   0.71–0.87 s, VLC 0.56–0.76 s, MX Player 1.21–1.40 s.
 - **Size installed (app packages):** JaiPlayer 3.2 MB (2.0 MB before the FFmpeg decoder), VLC 101 MB
   (TV 94 MB), MX Player 119 MB (TV 110 MB).
 - **Stress** (ten rounds of seek forward, back, back and pause/resume, then five Home and back): no
-  crash or ANR and the same process on both devices. Pixel: JaiPlayer playing afterwards. TV:
+  crash or ANR and the same process on both devices. Test phone: JaiPlayer playing afterwards. TV:
   JaiPlayer paused afterwards (Home pauses on the TV). VLC and MX Player returned to their own
   screens, so playback after the return is not comparable.
 - **Dolby:** AC-3 and E-AC-3 (5.1 and stereo), AC-3 with an AAC track, and AAC play with sound on
-  the Pixel; DTS and TrueHD show the picture only, as designed. The TV passes 5.1 AC-3 and E-AC-3
+  the test phone; DTS and TrueHD show the picture only, as designed. The TV passes 5.1 AC-3 and E-AC-3
   through to its audio system (the app's audio track is in the encoded format); it refuses DTS, and
   JaiPlayer then shows its message and plays the picture only.
 - **Picture-in-Picture (phone):** enters on Home, pause and resume, back to full screen: passes.
@@ -206,7 +206,7 @@ CPU is its app plus `mediaserver`.
 - **Not measured:** dropped frames on the TV (its counts are incomplete); MX Player on the TV asked
   for "All files access" during one run and was not given it.
 
-## Dolby audio failure (Pixel 11)
+## Dolby audio failure (test phone)
 
 - **Existing limitation, not a regression:** production 1.11.3 (release APK) and DEV `63e650c` fail
   the same way on AC-3 and E-AC-3 files: error state at position 0.
@@ -219,16 +219,16 @@ CPU is its app plus `mediaserver`.
   position with another supported audio track, or with audio off, and says so on screen; video stays
   on its decoder (`AudioFallback`). The same message shows when the device has no decoder for any
   audio track.
-- **Checked:** `AudioFallbackTest` (6 tests; 62 desktop tests, none failing). Pixel 11, 90-second cuts
+- **Checked:** `AudioFallbackTest` (6 tests; 62 desktop tests, none failing). Test phone, 90-second cuts
   of Sintel: AC-3 and E-AC-3 play the picture with the message; an AC-3 + AAC file switches to AAC;
   one recovered error each, no crash. Phone and Google TV emulators (API 36, no Dolby decoder):
   the whole Sintel files, AC-3 and E-AC-3, play with the message (watched for about 30 seconds each).
   The E-AC-3 file is a conversion of the AC-3 one, not an original. No real Google TV tested.
-- **Still open:** these files have no sound on the Pixel 11 (a decoder choice, P1-A).
+- **Still open:** these files have no sound on the test phone (a decoder choice, P1-A).
 
 ## 4× check (P1-D, 2026-11-29, `1f2fb25`)
 
-Pixel 11, 1080p60 H.264 with AAC (a 10-minute loop), JaiPlayer DEV and MX Player both compiled
+Test phone, 1080p60 H.264 with AAC (a 10-minute loop), JaiPlayer DEV and MX Player both compiled
 `speed-profile`, 3 rounds alternated, 10 s each, speed set in each player's own menu and confirmed by
 the position shown in the picture (about 4 s of film per second). Percent of one core, medians:
 
@@ -242,16 +242,16 @@ follows. **Job 3 is closed.**
 
 ## 1.13.0 candidate against 1.12.1 (2026-11-29, `1f2fb25` against `ff8d93c`)
 
-DEV builds, one after the other on the same files. Pixel 11, medians, 1.12.1 → 1.13.0: app CPU
+DEV builds, one after the other on the same files. Test phone, medians, 1.12.1 → 1.13.0: app CPU
 1080p60 51.3 → 52.8 %, 1080p 38.0 → 39.2 %, 4K 39.7 → 40.4 %, 4K HDR 43.6 → 44.6 %, 1080p HDR
 44.1 → 46.6 % (one run); memory 133–150 → 129–147 MB; activity start 138/143 → 145/147 ms; sound
-starts after 0.37/0.46 s in both. The new build ran uncompiled there. Lumio TV: app CPU 41.7 → 40.0,
+starts after 0.37/0.46 s in both. The new build ran uncompiled there. Google TV: app CPU 41.7 → 40.0,
 28.4 → 27.4, 30.5 → 29.1 % with both fully compiled; activity start 524/509 → 521/499 ms with both
 `speed-profile`; memory 67 MB → 61 MB uncompiled, 72 MB fully compiled; no dropped frame on the
 counted layers. **A fresh `adb install` is uncompiled: on the TV it showed 6 points more CPU and a
 250 ms slower start, which vanished once compiled the same way.**
 
 On both: seek, pause, Home and back, a key-press stress run, 4K and 1080p HDR, the codec set (as in
-1.12.1: DTS and TrueHD picture only on the Pixel), phone picture-in-picture, TV remote keys: no
-crash. A "not responding" count of 1 in the Pixel stress script was the script matching its own
+1.12.1: DTS and TrueHD picture only on the test phone), phone picture-in-picture, TV remote keys: no
+crash. A "not responding" count of 1 in the test phone stress script was the script matching its own
 command in the log; Android reported none since boot.

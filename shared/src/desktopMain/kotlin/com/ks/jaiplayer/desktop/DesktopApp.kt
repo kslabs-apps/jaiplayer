@@ -10,6 +10,7 @@ import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.key.Key
@@ -152,13 +153,17 @@ fun commandLineFiles(args: Array<String>): List<File> = args.filterNot(::isWebLi
 /** Runs the desktop app (macOS or Windows): one window, the shared interface and a menu bar. */
 fun runDesktopApp(config: DesktopConfig) {
     com.ks.utility.playbackengine.vlc.FrameStats.mark("main")
+    // A DEV build started with KS_SELFTEST=1 tests itself against a temporary folder (SelfTestSeam.kt); a production build has none.
+    val selfTest = createSelfTestHooks()
     // A native video output (macOS) sits under the window: Compose must draw see-through there.
     if (config.videoOutput != null) System.setProperty("compose.interop.blending", "true")
-    ExternalOpen.open(config.initialFiles)
-    if (config.initialFiles.isEmpty()) ExternalOpen.openLinks(config.initialLinks)
+    if (selfTest == null) {
+        ExternalOpen.open(config.initialFiles)
+        if (config.initialFiles.isEmpty()) ExternalOpen.openLinks(config.initialLinks)
+    }
     application {
         val engine = remember { VlcPlayerEngine.create(config.vlcLocations, config.vlcArgs, config.hardwareDecoding, config.videoOutput) }
-        val settings = remember { PrefsSettingsStore() }
+        val settings = remember { selfTest?.settings ?: PrefsSettingsStore() }
         // The window comes back where and how big it was, kept on a screen that exists now (JP-014).
         val restored = remember { loadBounds(settings)?.let { clampToScreens(it, currentScreens()) } }
         val windowState = rememberWindowState(
@@ -170,17 +175,23 @@ fun runDesktopApp(config: DesktopConfig) {
         val menusNow = remember { arrayOf<List<TopMenu>>(emptyList()) }
         val fullScreenMemory = remember { FullScreenMemory() }
         // Built-in plugins plus the jars added to the plugins folder (only those switched on load).
-        val pluginManager = remember { DesktopPlugins(settings, config.plugins) }
+        val pluginManager = remember { selfTest?.let { DesktopPlugins(settings, config.plugins, it.pluginsFolder) } ?: DesktopPlugins(settings, config.plugins) }
         val theme = remember { com.ks.jaiplayer.theme.ThemeModeSetting(settings) }
         val host = remember { DesktopHost(config.nativeFolderDialog, config.folderPicker, pluginManager, if (config.transparentTitleBar) MAC_TITLE_BAR_DP else 0, theme) { windowRef[0] } }
         val updater = remember { desktopUpdater(settings) { engine.release() } }
         val app = remember { JaiPlayerState(engine, host, settings, config.systemLanguages, pluginManager.active(), updater) }
 
         // The last position is recorded, then saved to disk before the app goes (AST-036).
-        val quit = { app.onBackground(); settings.flushNow(); config.integration?.stop(); engine.release(); exitApplication() }
+        val release = { app.onBackground(); (settings as? PrefsSettingsStore)?.flushNow(); config.integration?.stop(); engine.release() }
+        val quit = { release(); exitApplication() }
+        // A self-test run shows its window only once it is behind all others (SelfTestHooks.beforeShow).
+        val shown = remember { mutableStateOf(selfTest == null) }
         Window(
             onCloseRequest = quit,
             state = windowState,
+            visible = shown.value,
+            // A self-test run never takes the focus (decision D55).
+            focusable = selfTest == null,
             title = DesktopVariant.appName,
             // The window's own icon (Windows title bar and taskbar, the Dock when run from Gradle).
             icon = windowIcon,
@@ -189,6 +200,7 @@ fun runDesktopApp(config: DesktopConfig) {
         ) {
             windowRef[0] = window
             LaunchedEffect(Unit) { com.ks.utility.playbackengine.vlc.FrameStats.mark("windowComposed") }
+            if (shown.value) selfTest?.Drive(SelfTestScene(app, engine, window, windowState, release))
             // DEV test hook: what is on screen, to the file named by JAIPLAYER_STATE_FILE (StateReport).
             StateReport.target(DesktopVariant.isDev)?.let { file ->
                 LaunchedEffect(Unit) {
@@ -219,7 +231,7 @@ fun runDesktopApp(config: DesktopConfig) {
                 // The app shows the file's name itself, so the title bar shows only the traffic lights.
                 window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
             }
-            config.integration?.let { integration ->
+            config.integration?.takeIf { selfTest == null }?.let { integration ->
                 LaunchedEffect(Unit) {
                     val labels = IntegrationLabels(
                         play = org.jetbrains.compose.resources.getString(Res.string.player_play),
@@ -313,6 +325,12 @@ fun runDesktopApp(config: DesktopConfig) {
                     }
                 }
                 }
+            }
+        }
+        selfTest?.let { test ->
+            LaunchedEffect(Unit) {
+                test.beforeShow(checkNotNull(windowRef[0]))
+                shown.value = true
             }
         }
     }
@@ -445,7 +463,7 @@ private data class ReportedUi(
 
 private const val MAC_TITLE_BAR_DP = 28
 
-/** KS JaiPlayer's icon from the app's resources, or null to keep the system's default. */
+/** JaiPlayer's icon from the app's resources, or null to keep the system's default. */
 private val windowIcon: androidx.compose.ui.graphics.painter.Painter? by lazy {
     runCatching {
         val stream = DesktopConfig::class.java.getResourceAsStream("/jaiplayer-icon.png") ?: return@runCatching null

@@ -8,6 +8,9 @@ coroutines = "1.11.0"
 jna = "5.19.1"
 media3 = "1.11.1"
 activity = "1.13.0"
+androidxTestRunner = "1.7.0"
+androidxTestExtJunit = "1.3.0"
+uiautomator = "2.3.0"
 
 # Android SDK levels.
 androidCompileSdk = "37"
@@ -42,10 +45,17 @@ media3-session = { module = "androidx.media3:media3-session", version.ref = "med
 androidx-tvprovider = { module = "androidx.tvprovider:tvprovider", version = "1.1.0" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 
+# The Android self-test (androidTest only, a separate test APK; specs/self-test.md): the runner, JUnit and UiAutomator.
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
+androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
+
 # First-party: the ks-utility submodule, included with includeBuild in settings.gradle.kts (no version).
 ks-utility = { module = "com.ks:utility" }
 ks-playback-engine = { module = "com.ks:playback-engine" }
 ks-playback-ui = { module = "com.ks:playback-ui" }
+# The built-in self-test helpers: DEV builds and androidTest only, never a production build (specs/self-test.md).
+ks-selftest = { module = "com.ks:utility-selftest" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: Release version check
-description: How KS JaiPlayer picks a build's version, the check that stops a build whose files report the wrong one, and how to verify a release's attestations.
+description: How JaiPlayer picks a build's version, the check that stops a build whose files report the wrong one, and how to verify a release's attestations.
 tags: [release, versioning, ci, attestation]
 ---
 

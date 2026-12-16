@@ -137,17 +137,17 @@ function Uninstall($code) {
     $p = Start-Process msiexec.exe -ArgumentList "/x $code /qn /norestart /l*v `"$(Join-Path $Work 'remove.log')`"" -Wait -PassThru
     return $p.ExitCode
 }
-function Entries { @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'KS JaiPlayer DEV*' }) }
+function Entries { @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*JaiPlayer DEV*' }) }
 function Installed { @(Entries | ForEach-Object { [pscustomobject]@{ Code = [string]$_.PSChildName; Version = [string]$_.DisplayVersion } }) }
 # $true when exactly one DEV build is installed and it is $expected; otherwise why not.
 function IsInstalled($expected) {
     $now = @(Installed)
-    if ($now.Count -ne 1) { return "$($now.Count) KS JaiPlayer DEV entries in Apps and features" }
+    if ($now.Count -ne 1) { return "$($now.Count) JaiPlayer DEV entries in Apps and features" }
     if ($now[0].Code -ne $expected.Code) { return "installed $($now[0].Code), expected $($expected.Code)" }
     if ($now[0].Version -ne $expected.Version) { return "installed version $($now[0].Version), expected $($expected.Version)" }
     return $true
 }
-function StopApp { Get-Process -Name 'KS JaiPlayer DEV' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800 }
+function StopApp { Get-Process -Name 'JaiPlayer DEV', 'KS JaiPlayer DEV' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800 }
 
 StopApp
 $new = MsiInfo $Msi
@@ -189,8 +189,8 @@ if ($Fresh) {
 }
 
 $exe = @("$env:ProgramFiles", "${env:ProgramFiles(x86)}", "$env:LOCALAPPDATA\Programs", "$env:LOCALAPPDATA") |
-    ForEach-Object { Get-ChildItem -Path $_ -Filter 'KS JaiPlayer DEV.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 } | Select-Object -First 1
-if (-not $exe) { throw 'find the installed KS JaiPlayer DEV.exe' }
+    ForEach-Object { Get-ChildItem -Path $_ -Filter 'JaiPlayer DEV.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 } | Select-Object -First 1
+if (-not $exe) { throw 'find the installed JaiPlayer DEV.exe' }
 
 $state = Join-Path $Work 'state.json'
 function Launch([string[]]$arguments) {

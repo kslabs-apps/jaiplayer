@@ -20,7 +20,7 @@ under the suite's autonomous-execution rule. Done work is not restarted. One rel
 | 3 | Picture-in-Picture on macOS (parked from 1.12.0 by the owner) | The picture fills the PiP window, its buttons drive the player, normal playback is unchanged. If the shifted picture cannot be fixed, it stays out and is reported |
 | 4 | Performance: no drawing while the window is hidden; the first two items of the ranked list in [macOS playback](plan-macos-playback.md); the Android 4× check (P1-D) | Each change is kept only with a before-and-after gain beyond noise, with playback unchanged |
 | 5 | The Mac and Windows apps open web links | An http(s) link given to the app plays |
-| 6 | Candidate | All tests pass, DEV builds for all platforms, checks on the Mac, the Pixel 11 and the Lumio TV, compared with 1.12.1 |
+| 6 | Candidate | All tests pass, DEV builds for all platforms, checks on the Mac, the test phone and the Google TV, compared with 1.12.1 |
 
 ## Web links on desktop
 

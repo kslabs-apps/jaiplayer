@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
  */
 class DependencyVerificationTest {
     private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "gradle/verification-metadata.xml").exists() }
-    private val metadata by lazy { File(root, "gradle/verification-metadata.xml").readText() }
+    private val metadata by lazy { File(root, "gradle/verification-metadata.xml").text() }
 
     // issue: JP-033
     @Test fun everyDownloadIsCheckedBySha256WithNothingTrustedOrIgnored() {

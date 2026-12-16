@@ -1,4 +1,4 @@
-# KS JaiPlayer
+# JaiPlayer
 
 [हिंदी में पढ़ें](README.hi.md) · English
 
@@ -6,7 +6,7 @@
 
 ## What it does
 
-KS JaiPlayer plays video and audio files from your phone, TV or computer. It opens a single file or a whole series (a folder of episodes), remembers where you stopped, and lets you choose subtitles and audio tracks. It is free, with no ads and no tracking.
+JaiPlayer plays video and audio files from your phone, TV or computer. It opens a single file or a whole series (a folder of episodes), remembers where you stopped, and lets you choose subtitles and audio tracks. It is free, with no ads and no tracking.
 
 ## Platforms
 
@@ -21,7 +21,7 @@ KS JaiPlayer plays video and audio files from your phone, TV or computer. It ope
 
 Every version is on the [Releases page](https://github.com/kslabs-apps/jaiplayer/releases). Each release has a `SHA256SUMS` file. To check a download, compare its checksum with the line for that file: on macOS run `shasum -a 256 <file>`; on Windows run `Get-FileHash -Algorithm SHA256 <file>` in PowerShell. The two must match.
 
-**macOS:** open the `.dmg` and drag **KS JaiPlayer** to **Applications**. If macOS says the app cannot be opened, open **System Settings → Privacy & Security**, choose **Open Anyway** next to KS JaiPlayer, and confirm.
+**macOS:** open the `.dmg` and drag **JaiPlayer** to **Applications**. If macOS says the app cannot be opened, open **System Settings → Privacy & Security**, choose **Open Anyway** next to JaiPlayer, and confirm.
 
 **Windows:** run the `.msi`. If SmartScreen says "Windows protected your PC", choose **More info → Run anyway**.
 
@@ -65,7 +65,7 @@ JaiPlayer has no ads, no analytics and no crash reporting. Your files are played
 
 ## Uninstall and where your data lives
 
-- **Windows:** **Settings → Apps → Installed apps → KS JaiPlayer → Uninstall.**
+- **Windows:** **Settings → Apps → Installed apps → JaiPlayer → Uninstall.**
 - **macOS:** drag the app to the Bin. Settings are in `~/Library/Preferences/com.ks.jaiplayer.plist`; delete that file to remove them.
 - **Android and Google TV:** uninstall it like any app. Its settings go with it.
 - On Windows the app's small settings are kept under your own user account and are removed with your profile; uninstalling does not touch your media files.

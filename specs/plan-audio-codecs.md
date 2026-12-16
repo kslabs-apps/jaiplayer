@@ -17,7 +17,7 @@ original releases.
 "Plays" means a decoder produced sound (Android: the app's audio output started; desktop: libVLC
 decoded and played audio buffers with none lost). The video plays in every case.
 
-| Codec | Pixel 11 (Android 17) | Phone emulator (API 36) | Google TV emulator (API 36) | macOS (bundled libVLC 3.0.24) | Windows |
+| Codec | Test phone (Android 17) | Phone emulator (API 36) | Google TV emulator (API 36) | macOS (bundled libVLC 3.0.24) | Windows |
 |---|---|---|---|---|---|
 | AC-3 | **No**: Dolby decoder fails, picture only | No decoder, picture only | No decoder, picture only | Plays (avcodec) | Expected to play, not tested |
 | E-AC-3 | **No**: Dolby decoder fails, picture only | No decoder, picture only | No decoder, picture only | Plays | Expected, not tested |
@@ -32,7 +32,7 @@ decoded and played audio buffers with none lost). The video plays in every case.
   `avcodec` plugin decodes AC-3, E-AC-3, DTS and TrueHD (same results as the full VLC.app).
   Windows bundles the same plugin selection (`VlcPluginPolicy`), so the same result is expected.
   No Windows machine was available.
-- **Android:** only the platform's decoders are used. The Pixel 11 lists a Dolby AC-3/E-AC-3
+- **Android:** only the platform's decoders are used. The test phone lists a Dolby AC-3/E-AC-3
   decoder, but it fails for apps (see [Android playback CPU](plan-android-cpu.md), "Dolby audio
   failure"); the emulators have none. No Android device here decodes DTS or TrueHD. Real Google
   TV devices usually have Dolby decoders and pass Dolby/DTS through HDMI to a receiver. Neither
@@ -63,7 +63,7 @@ The owner chose option 3 for **AC-3 and E-AC-3 only**, in 1.12.0 (no DTS or True
 
 ### Device results (DEV `881a024`, 2026-11-28)
 
-- **Pixel 11:** AC-3 and E-AC-3 (5.1 and stereo) play with sound; the audio track is 5.1 for 5.1 files. On the first Dolby file the platform decoder fails once and FFmpeg takes over; later files go straight to FFmpeg. AC-3 + AAC plays the AC-3 track, no switch and no message. DTS keeps the picture. AAC uses the platform decoder as before. Production 1.11.3 still stops on AC-3 and E-AC-3.
+- **Test phone:** AC-3 and E-AC-3 (5.1 and stereo) play with sound; the audio track is 5.1 for 5.1 files. On the first Dolby file the platform decoder fails once and FFmpeg takes over; later files go straight to FFmpeg. AC-3 + AAC plays the AC-3 track, no switch and no message. DTS keeps the picture. AAC uses the platform decoder as before. Production 1.11.3 still stops on AC-3 and E-AC-3.
 - **20 minutes, 1080p H.264 with AC-3 5.1:** whole device 100–106 %, app 24.2–25.4 % of one core, memory 134 MB at the start and 139–140 MB after, 9 of 28,902 frames dropped, no error, crash or audio underrun; battery 70 to 68 %, 29.8 to 30.7 °C. No run without the software decoder on the same file to compare.
 - Seek, pause and resume, speed, subtitles, all nine presets and an http link (frames at the film's rate) pass.
 - **Phone and Google TV emulators:** the same Dolby files play with sound; DTS picture only. No real Google TV or receiver, so passthrough is untested.
@@ -74,7 +74,7 @@ Option 3, with option 2 kept as it is:
 
 - Build Media3's FFmpeg extension with only the five decoders, LGPL, for the ABIs the app ships;
   measure its size before deciding to ship it (needs the Android NDK installed).
-- Use it only where the platform has no working decoder: after the Pixel-style failure the engine
+- Use it only where the platform has no working decoder: after that kind of failure the engine
   retries the track with the FFmpeg renderer instead of dropping the sound; Google TV keeps
   passthrough first.
 - Validate passthrough and the decoders on a real Google TV with a receiver, and on Windows.

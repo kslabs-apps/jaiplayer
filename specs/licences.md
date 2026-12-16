@@ -1,13 +1,13 @@
 ---
 type: Reference
 title: Third-party licences
-description: The licence of every playback engine and library KS JaiPlayer uses or considered, and whether it fits the app's MIT licence.
+description: The licence of every playback engine and library JaiPlayer uses or considered, and whether it fits the app's MIT licence.
 tags: [licences, dependencies, engines]
 ---
 
 # Third-party licences
 
-KS JaiPlayer is MIT-licensed. A component fits when its licence lets an MIT app link and ship it without changing the app's own licence. Checked 2026-11-23.
+JaiPlayer is MIT-licensed. A component fits when its licence lets an MIT app link and ship it without changing the app's own licence. Checked 2026-11-23.
 
 | Component | Used for | Licence | Fits | How it is used |
 |---|---|---|---|---|

@@ -2,12 +2,14 @@
 # AST-037 (JP-039) on a phone: Open series or folder…, pick a test folder in the system folder picker, allow access for the
 # DEV app only, and check the result: a series plays in natural order (Season 2 before Season 10, E2 before E10), and an
 # empty folder gives its message. Test files go to /sdcard/aiDevTest only. Never types a PIN; stops when the phone is locked.
-#   PIXEL_SERIAL=<serial> scripts/pixel-folder-check.sh
+#   PHONE_SERIAL=<serial> scripts/phone-folder-check.sh
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
-S="${PIXEL_SERIAL:?PIXEL_SERIAL}"; PKG=com.ks.jaiplayer.dev; ACTIVITY=$PKG/com.ks.jaiplayer.android.MainActivity
-OUT="${OUT:-$root/build/pixel-folder-check/$(date +%Y%m%d-%H%M%S)}"; mkdir -p "$OUT"
+S="${PHONE_SERIAL:?PHONE_SERIAL}"; PKG=com.ks.jaiplayer.dev; ACTIVITY=$PKG/com.ks.jaiplayer.android.MainActivity
+OUT="${OUT:-$root/build/phone-folder-check/$(date +%Y%m%d-%H%M%S)}"; mkdir -p "$OUT"
 A() { adb -s "$S" "$@"; }
+# The folder picker names the phone's storage after the phone.
+PHONE_NAME="${PHONE_NAME:-$(A shell settings get global device_name | tr -d '\r')}"
 PICKER_PKGS="com.google.android.documentsui com.android.documentsui"
 fails=0
 pass() { echo "PASS  $1"; }
@@ -59,7 +61,7 @@ pick() {
   sleep 2
   # The picker may open anywhere: go to the phone's storage through its roots list.
   tap "Show roots" || true; sleep 1
-  tap "Pixel 11" || tap "Internal storage" || true; sleep 1.5
+  tap "$PHONE_NAME" || tap "Internal storage" || true; sleep 1.5
   tap "aiDevTest" || { echo "aiDevTest not found in the picker" >&2; return 1; }
   tap "$1" || { echo "$1 not found in the picker" >&2; return 1; }
   tap "Use this folder" || { echo "no Use this folder" >&2; return 1; }
@@ -81,5 +83,5 @@ if pick jp-empty; then
 else fail "AST-037 empty folder" "the folder could not be picked, see $OUT/last.xml"; fi
 A shell am force-stop $PKG
 
-echo "pixel folder check: $fails failed. Evidence: $OUT"
+echo "phone folder check: $fails failed. Evidence: $OUT"
 [ "$fails" -eq 0 ]

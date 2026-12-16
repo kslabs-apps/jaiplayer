@@ -50,7 +50,7 @@ val installerVersion = versionName.takeIf { (it.substringBefore('.').toIntOrNull
 // DEV builds (-PksVariant=dev, KS-Suite "DEV and PROD side by side") install next to the
 // production app: their own bundle ID, name, icon and settings, no file types claimed, no updater.
 val dev = providers.gradleProperty("ksVariant").orNull == "dev"
-val appName = if (dev) "KS JaiPlayer DEV" else "KS JaiPlayer"
+val appName = if (dev) "JaiPlayer DEV" else "JaiPlayer"
 
 compose.desktop {
     application {
@@ -64,13 +64,13 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg)
             packageName = appName
             packageVersion = installerVersion
-            description = "KS JaiPlayer, a media player"
+            description = "JaiPlayer, a media player"
             vendor = "KS-Suite"
             appResourcesRootDir.set(layout.buildDirectory.dir("vlc-resources"))
             modules("java.prefs", "java.desktop", "jdk.unsupported", "jdk.crypto.ec")
             macOS {
                 bundleID = if (dev) "com.ks.jaiplayer.dev" else "com.ks.jaiplayer"
-                // KS JaiPlayer's icon (a blue tile with a ring and a play mark) on the macOS icon grid.
+                // JaiPlayer's icon (a blue tile with a ring and a play mark) on the macOS icon grid.
                 iconFile.set(project.file(if (dev) "packaging/icon-dev.icns" else "packaging/icon.icns"))
                 appCategory = "public.app-category.video"
                 infoPlist {

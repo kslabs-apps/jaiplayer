@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KS JaiPlayer's notification icon (background audio): the ring, playhead dot and play mark as a white silhouette. -->
+<!-- JaiPlayer's notification icon (background audio): the ring, playhead dot and play mark as a white silhouette. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="24dp" android:height="24dp"

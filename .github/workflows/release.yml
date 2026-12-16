@@ -1,7 +1,7 @@
 name: Release
 
 # The release workflow is shared by every KS-Suite Kotlin app and lives in ks-utility
-# (specs/release-workflow.md there). This file only names KS JaiPlayer's platforms.
+# (specs/release-workflow.md there). This file only names JaiPlayer's platforms.
 #
 #   Tag push vMAJOR.MINOR.PATCH   Builds the signed APK (phone + Google TV), the macOS dmg and the
 #                                 Windows msi, then publishes the GitHub Release.
@@ -24,7 +24,7 @@ on:
         default: "all"
         type: string
       production-commit:
-        description: "Production rehearsal: full commit SHA on dev or main (empty: DEV build)."
+        description: "Production rehearsal: full commit SHA on main (empty: DEV build)."
         required: false
         default: ""
         type: string
@@ -40,9 +40,9 @@ concurrency:
 
 jobs:
   release:
-    # @main is always ks-utility's newest release. @dev only while a DEV build tries ks-utility's
-    # unreleased dev (ks-suite-check refuses @dev in a tag release).
-    uses: kslabs-apps/ks-utility/.github/workflows/kotlin-app-release.yml@main
+    # @release is always ks-utility's newest release. @main or a full commit only on a temporary
+    # pilot branch (ks-suite-check refuses both in a tag release).
+    uses: kslabs-apps/ks-utility/.github/workflows/kotlin-app-release.yml@release
     permissions:
       contents: write
       id-token: write
@@ -52,7 +52,8 @@ jobs:
       platform: ${{ inputs.platform || 'all' }}
       production-commit: ${{ inputs.production-commit }}
       app-name: ks-jaiplayer
-      display-name: KS JaiPlayer
+      display-name: JaiPlayer
+      renamed-from: "KS JaiPlayer"
       android-module: ":mobile:android"
       tv-module: ":tv:google-tv"
       play-build-type: "play"
@@ -65,8 +66,16 @@ jobs:
       test-tasks: ":shared:desktopTest :shared:check"
       desktop-test-tasks: ":shared:desktopTest"
       ci-workflow: "ci.yml"
-      ci-tested: "android"
+      ci-tested: "android mac windows"
       size-budgets: "specs/budgets.json"
+      # The DEV build of the same commit must pass its built-in self-test on every platform before anything is drafted
+      # (specs/self-test.md): the desktop run is KS_SELFTEST=1, the Android and TV runs are the androidTest suite.
+      self-test: "mac windows android google-tv"
+      self-test-app: ks-jaiplayer
+      self-test-required: selftest-required.json
+      self-test-timeout: "240"
+      self-test-android-tasks: ":mobile:android:connectedDebugAndroidTest -Pks.selftest=true"
+      self-test-tv-tasks: ":tv:google-tv:connectedDebugAndroidTest -Pks.selftest=true"
       # DEV builds only: the pinned downloads kept between runs, each checked by SHA-256 on every
       # use. A production build uses no cache.
       native-cache-paths: |

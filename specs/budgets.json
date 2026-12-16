@@ -21,13 +21,13 @@
     "notMeasured": "decoder and system processes are not in the app figure; one session per device"
   },
   "devices": {
-    "Pixel 11, Android 17": {
+    "Test phone, Android 17": {
       "date": "2026-11-29",
       "coldStartMs": { "speed-profile": 118, "speed": 119 },
       "openFileMs": { "activity": 160, "soundStart": 351 },
       "cpuPercentOfOneCore": { "idleApp": 0.2, "idleDevice": 47.7, "playbackApp": 24.0, "playbackDevice": 102.3 }
     },
-    "Lumio Vision TV, Android 14": {
+    "Google TV, Android 14": {
       "date": "2026-11-29",
       "coldStartMs": { "speed-profile": 539, "speed": 604 },
       "openFileMs": { "activity": 724, "soundStart": 844 },

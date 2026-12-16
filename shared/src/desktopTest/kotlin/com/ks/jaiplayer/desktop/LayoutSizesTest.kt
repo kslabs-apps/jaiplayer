@@ -206,4 +206,27 @@ class LayoutSizesTest {
             }
         }
     }
+
+    // issue: JP-021
+    @Test
+    fun thePlayerTitleStaysSingleLineAtTheSmallestWindowSize() {
+        val title = "Alarm01_Very_Long_Morning_Notification_Sound_File_Name.mkv"
+        for (scale in listOf(1f, 1.25f, 1.5f, 1.75f)) {
+            runDesktopComposeUiTest(width = (480 * scale).toInt(), height = (360 * scale).toInt()) {
+                val engine = FakeEngine(com.ks.utility.playbackengine.player.PlaybackState(hasVideo = true))
+                val state = JaiPlayerState(engine, SizeTestHost, MemorySettingsStore(), listOf("en"), emptyList(), scope = CoroutineScope(Dispatchers.Unconfined))
+                state.open(MediaRef("file:///$title", title))
+                setContent {
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(scale)) {
+                        androidx.compose.foundation.layout.Box(Modifier.size(480.dp, 360.dp)) { JaiPlayerApp(state) }
+                    }
+                }
+                waitForIdle()
+                val node = onNodeWithText(title)
+                node.assertIsDisplayed()
+                val bounds = node.getBoundsInRoot()
+                assertTrue(bounds.bottom - bounds.top <= 32.dp, "title wrapped at scale $scale: $bounds")
+            }
+        }
+    }
 }

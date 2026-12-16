@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to JaiPlayer, named KS JaiPlayer before. Versions follow [SemVer](https://semver.org/); the version comes from the git tag. Earlier releases are described on their release pages.
+
+## [Unreleased]
+
+- **New name: JaiPlayer (JP-042).** KS JaiPlayer is now called JaiPlayer. Your settings, recent files, resume positions and plugins stay.
+- **Install this version once by hand.** The KS JaiPlayer versions look for updates at the old address, so they do not find this one. Later versions update themselves again.
+- **On a Mac:** drag the new app into Applications and open it. Once it has opened, move the old **KS JaiPlayer** from Applications to the Bin.
+- **On Windows:** the installer removes the old program and keeps your settings. Pin the app to the taskbar again if you had it there; Windows may ask once more which app opens your videos.
+- **On Android and Google TV:** the new version installs over the old one.
+- **Smaller windows on a Retina Mac (JP-041):** the window can be made as small as on other displays.
+- **The phone player turns with the phone:** upright, the picture stands on top with the title below it; sideways it fills the screen and has a lock button. Settings, Playback, Screen rotation has the choices.
+- **Settings in drop-downs (JP-031):** every setting with a choice, such as Language and Theme, is a drop-down that shows its current value, on every platform.
+- **Long titles stay on one line (JP-021):** in a small desktop window a long file name in the player ends with "…" instead of wrapping.
+- **Private stream links are not saved (JP-037):** a web link that may hold access details (a user name, a password, or anything after a "?") is left out of Recent files, resume positions and Continue watching, and one saved earlier is removed. A stream goes to Recent files only once it has played (JP-036).
+- **Opening a folder on Android (JP-039):** a slow folder no longer freezes the screen, and an empty or unreadable one says so.
+- **Update checks (JP-034, JP-035):** checks and installs never overlap, and the automatic check runs at most once a day, also after one that failed offline.
+- **Less writing to disk while playing (JP-038):** history saves only what changed.

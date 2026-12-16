@@ -1,7 +1,7 @@
 ---
 type: Playbook
 title: Google Play
-description: What KS JaiPlayer needs on Google Play, what is ready in the repository, and the steps the owner does in the Play Console.
+description: What JaiPlayer needs on Google Play, what is ready in the repository, and the steps the owner does in the Play Console.
 tags: [google-play, release, android, google-tv, listing]
 ---
 
