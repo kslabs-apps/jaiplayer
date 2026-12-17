@@ -221,7 +221,7 @@ internal class SelfTestFlows(
     // ---- U3: small and large windows -----------------------------------------------------------------------------
 
     private suspend fun size() {
-        // The smallest window the app allows: 480x360 dp in the window's own units (points on a Mac, JP-041; pixels on Windows).
+        // The smallest window the app allows: 480x360 dp, which are the window's own units on every system (JP-041, JP-043).
         val least = scene.window.minimumSize
         val small = DpSize(maxOf(MIN_WINDOW_WIDTH_DP, least.width).dp, maxOf(MIN_WINDOW_HEIGHT_DP, least.height).dp)
         val large = DpSize(maxOf(1120, least.width).dp, maxOf(720, least.height).dp)

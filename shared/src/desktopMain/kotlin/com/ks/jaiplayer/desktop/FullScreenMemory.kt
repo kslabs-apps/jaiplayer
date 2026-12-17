@@ -98,25 +98,15 @@ internal class FrameAccess(private val frame: java.awt.Frame) : WindowAccess {
 }
 
 /**
- * The minimum window size as a number of the window's own units at a Windows [scale]. On the laptop one unit is one
- * physical pixel, so 480x360 dp is 600x450 at 125% (the first fix used 480x360 pixels, JP-014).
+ * The smallest window, in the window's own units. Java counts them in scaled units on every system (points on macOS,
+ * pixels divided by the display's scale on Windows), so a unit is a dp and the scale never applies: multiplying by it
+ * made the minimum 600x450 dp on a Windows display at 125% (JP-043) and 960x720 on a Retina Mac (JP-041).
  */
-internal fun minimumPixels(scale: Float) =
-    kotlin.math.round(com.ks.jaiplayer.ui.MIN_WINDOW_WIDTH_DP * scale).toInt() to kotlin.math.round(com.ks.jaiplayer.ui.MIN_WINDOW_HEIGHT_DP * scale).toInt()
+internal val MINIMUM_WINDOW = java.awt.Dimension(com.ks.jaiplayer.ui.MIN_WINDOW_WIDTH_DP, com.ks.jaiplayer.ui.MIN_WINDOW_HEIGHT_DP)
 
-/** The window size raised to the minimum at [scale] (Compose's window size holds the window's own units). */
-internal fun atLeastMinimum(size: androidx.compose.ui.unit.DpSize, scale: Float): androidx.compose.ui.unit.DpSize {
-    val (w, h) = minimumPixels(scale)
-    return androidx.compose.ui.unit.DpSize(size.width.coerceAtLeast(w.dp), size.height.coerceAtLeast(h.dp))
-}
-
-/** The window's own units per dp on the screen it is on: the Windows scale, 1 on a Mac and when unknown. */
-internal fun screenScale(frame: java.awt.Window): Float =
-    unitsPerDp(runCatching { frame.graphicsConfiguration.defaultTransform.scaleX.toFloat() }.getOrDefault(1f))
-
-/** [drawn]: how many pixels the screen draws per unit, which on a Retina Mac is 2 although a unit is a point (JP-041). */
-internal fun unitsPerDp(drawn: Float, mac: Boolean = System.getProperty("os.name").startsWith("Mac")): Float =
-    if (mac || !(drawn >= 1f)) 1f else drawn
+/** Windows may hold the frame itself to less than [MINIMUM_WINDOW] at a scale above 100% (JP-014), so the size is raised here too. */
+internal fun atLeastMinimum(size: androidx.compose.ui.unit.DpSize) =
+    androidx.compose.ui.unit.DpSize(size.width.coerceAtLeast(MINIMUM_WINDOW.width.dp), size.height.coerceAtLeast(MINIMUM_WINDOW.height.dp))
 
 /**
  * The shortcut handler for the whole window (JP-015): it sees every key whatever has the focus, so a shortcut

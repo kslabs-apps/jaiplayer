@@ -9,7 +9,8 @@ All notable changes to JaiPlayer, named KS JaiPlayer before. Versions follow [Se
 - **On a Mac:** drag the new app into Applications and open it. Once it has opened, move the old **KS JaiPlayer** from Applications to the Bin.
 - **On Windows:** the installer removes the old program and keeps your settings. Pin the app to the taskbar again if you had it there; Windows may ask once more which app opens your videos.
 - **On Android and Google TV:** the new version installs over the old one.
-- **Smaller windows on a Retina Mac (JP-041):** the window can be made as small as on other displays.
+- **Newer Android phones:** Dolby sound also works on phones that use 16 KB memory pages.
+- **Smaller windows on scaled displays (JP-041, JP-043):** on a Retina Mac, and on Windows above 100%, the window can be made as small as on other displays.
 - **The phone player turns with the phone:** upright, the picture stands on top with the title below it; sideways it fills the screen and has a lock button. Settings, Playback, Screen rotation has the choices.
 - **Settings in drop-downs (JP-031):** every setting with a choice, such as Language and Theme, is a drop-down that shows its current value, on every platform.
 - **Long titles stay on one line (JP-021):** in a small desktop window a long file name in the player ends with "…" instead of wrapping.

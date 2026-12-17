@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
 import android.view.KeyEvent
 import androidx.test.uiautomator.UiDevice
 import com.ks.jaiplayer.android.formFactorOf
@@ -45,6 +46,7 @@ internal class AndroidFlows(private val instrumentation: Instrumentation, privat
 
     private lateinit var clipA: MediaRef
     private lateinit var clipB: MediaRef
+    private lateinit var clipDolby: MediaRef
     private lateinit var earlierMovieUri: String
     private lateinit var app: JaiPlayerState
     private lateinit var engine: ExoPlayerEngine
@@ -61,6 +63,7 @@ internal class AndroidFlows(private val instrumentation: Instrumentation, privat
         "tracks.subtitle" to ::subtitleTracks,
         "playlist.next" to ::playlist,
         "resume" to ::resume,
+        "tracks.dolby" to ::dolby,
         "u3.size" to ::size,
     )
 
@@ -99,13 +102,14 @@ internal class AndroidFlows(private val instrumentation: Instrumentation, privat
 
     private fun seed() {
         val assets = instrumentation.context.assets
-        fun clip(name: String): MediaRef {
+        fun clip(name: String, asset: String = "selftest-clip.mkv"): MediaRef {
             val file = box.resolve("media/$name").toFile().also { it.parentFile?.mkdirs() }
-            assets.open("selftest/selftest-clip.mkv").use { input -> file.outputStream().use { input.copyTo(it) } }
+            assets.open("selftest/$asset").use { input -> file.outputStream().use { input.copyTo(it) } }
             return MediaRef("file://${file.absolutePath}", name)
         }
         clipA = clip("Self test A.mkv")
         clipB = clip("Self test B.mkv")
+        clipDolby = clip("Self test Dolby.mkv", "selftest-dolby.mkv")
         val seeded = Properties().also { p -> assets.open("selftest/previous-release.properties").use { p.load(it.reader(Charsets.UTF_8)) } }
         earlierMovieUri = seeded.getProperty("plugin.resume.pos.0.uri") ?: error("the earlier release's settings hold no resume position")
         val edit = prefs.edit().clear()
@@ -233,6 +237,34 @@ internal class AndroidFlows(private val instrumentation: Instrumentation, privat
         until("subtitle track ${track.id} shown") { mute(); engine.state.value.takeIf { it.subtitleTrackId == track.id } }
         onMain { app.player.onEvent(PlayerEvent.SelectSubtitleTrack(null)) }
         until("no subtitles again") { engine.state.value.takeIf { it.subtitleTrackId == null } }
+    }
+
+    /**
+     * Only here, not on the desktops: AC-3 and E-AC-3 sound is what the app's own native library is for. It must load on this
+     * device (a phone with 16 KB memory pages refuses a wrongly built one, KU-080), and both tracks must really be decoded:
+     * a player that gives up on the sound still shows the picture and moves on.
+     */
+    private fun dolby() {
+        val library = Class.forName("com.ks.utility.playbackengine.ffmpeg.FfmpegLibrary")
+        val loaded = library.getMethod("isAvailable").invoke(library.getField("INSTANCE").get(null))
+        expect(loaded == true) { "the app's AC-3 decoder library did not load" }
+        startPlaying(listOf(clipDolby))
+        val tracks = until("the two Dolby tracks") { engine.state.value.audioTracks.takeIf { it.size == 2 } }
+        for (track in tracks) {
+            onMain { app.player.onEvent(PlayerEvent.SelectAudioTrack(track.id)) }
+            until("audio track ${track.name}") { engine.state.value.takeIf { it.audioTrackId == track.id } }
+            val before = soundBuffers()
+            until("sound from track ${track.name}") { mute(); soundBuffers().takeIf { it != before && it > 5 } }
+        }
+        onMain { app.closePlayer() }
+        until("the home screen") { (app.screen == Screen.Home).takeIf { it } }
+    }
+
+    /** How many pieces of decoded (or passed on) sound the player has handed to the speaker since the track was chosen. */
+    private fun soundBuffers(): Int {
+        var count = 0
+        onMain { count = engine.player.audioDecoderCounters?.let { it.ensureUpdated(); it.renderedOutputBufferCount } ?: 0 }
+        return count
     }
 
     private fun playlist() {
@@ -417,6 +449,8 @@ internal class AndroidFlows(private val instrumentation: Instrumentation, privat
 
     /** The app's windows, as UiAutomator's dump shows them. */
     private fun roots(): List<ScreenNode> {
+        // Android keeps what it read of the screen: on a real TV the focus then seems never to move.
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         val out = ByteArrayOutputStream()
         device.dumpWindowHierarchy(out)
         return readDump(out.toByteArray(), target.packageName)

@@ -174,6 +174,19 @@ class TvRemoteTest {
         assertEquals(emptyList(), LayoutAudit.audit(window, screen, tolerance = 2f, minSize = 8f).map { it.toString() })
     }
 
+    // A taller phone's home screen cut the last row of the list to 7 pixels.
+    @Test
+    fun theLastSliverOfAListIsNoFaultButASqueezedItemIs() {
+        fun item(label: String, top: Int, bottom: Int) = ScreenNode(listOf(label), 10, top, 60, bottom, scrollable = false, focused = false, children = emptyList())
+        fun problems(scrollable: Boolean, vararg items: ScreenNode): List<String> {
+            val (window, screen) = screenBoxes(listOf(ScreenNode(emptyList(), 0, 0, 400, 500, scrollable, false, items.toList())), 400, 800)
+            return LayoutAudit.audit(window, screen, tolerance = 2f, minSize = 8f).map { "${it.problem} ${it.id}" }
+        }
+        assertEquals(emptyList(), problems(true, item("above", -40, 5), item("row", 100, 150), item("below", 493, 540)))
+        assertEquals(listOf("SQUEEZED thin"), problems(true, item("thin", 100, 107)))
+        assertEquals(listOf("SQUEEZED low"), problems(false, item("low", 493, 500)))
+    }
+
     @Test
     fun overlappingItemsInADumpAreReported() {
         fun item(label: String, left: Int) = ScreenNode(listOf(label), left, 0, left + 100, 40, scrollable = false, focused = false, children = emptyList())

@@ -21,6 +21,7 @@ The contract is ks-utility's [self-test](https://github.com/kslabs-apps/ks-utili
 | `play.seek` | Seek, pause holds, play, 2x and back. |
 | `tracks.audio` | Two audio tracks; switching works. |
 | `tracks.subtitle` | The embedded subtitle track can be chosen and switched off. |
+| `tracks.dolby` | Android and Google TV only, so not in `selftest-required.json`: the app's own AC-3 decoder library loads, and an AC-3 and an E-AC-3 track give sound (`scripts/make-selftest-dolby-clip.sh`). |
 | `playlist.next` | Next and previous move through a two-item playlist. |
 | `resume` | The position is saved, and the next open asks and continues near it. |
 | `u3.size` | At the smallest and a large window the home screen and Settings have no clipped, overlapping or off-screen item (`LayoutAudit`) in Hindi, and the player keeps playing. |
@@ -44,7 +45,7 @@ The player screen is not in the squeeze audit: its title row is ks-utility's (JP
 An `androidTest` suite (a separate test APK, `mobile/android` and `tv/google-tv`), run against the `.dev` package: `./gradlew -PksVariant=dev :mobile:android:connectedDebugAndroidTest -Pks.selftest=true` (and `:tv:google-tv:...`). It prints the result line to logcat and writes `selftest/result.txt` in the app's cache folder. On this Mac a real phone or TV may be connected too: set `ANDROID_SERIAL` to the emulator, so the suite never runs on it.
 
 * The TV suite uses only the D-pad (`TvRemote`). What needs no Android class (reading the screen's dump, the layout boxes, the remote) is in `shared/selftest/common`; `TvRemoteTest`, part of a DEV build's desktop tests, walks the real TV screens with it.
-* **Not run yet on Google TV:** the suite compiles and its remote is tested as above, but no TV emulator or TV has run it. The release workflow asks for it (`self-test: ... google-tv`), so the first DEV build in CI is its first run.
+* It passes on a real Google TV (2026-12-17, 11 steps) and on the phone emulator.
 
 ## Release
 
