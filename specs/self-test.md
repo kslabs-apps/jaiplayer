@@ -49,4 +49,4 @@ An `androidTest` suite (a separate test APK, `mobile/android` and `tv/google-tv`
 
 ## Release
 
-`.github/workflows/release.yml` passes `self-test`, `self-test-app`, `self-test-required`, `self-test-timeout` and the two Android task inputs to the shared release workflow ([release workflow](https://github.com/kslabs-apps/ks-utility/blob/main/specs/release-workflow.md)). `ci.yml` runs Linux and Windows on `main` and on pull requests; its macOS job runs only by hand.
+The self-test runs on real devices (Mac, Windows laptop, phone, Google TV) with a DEV build **before** the release tag, never on GitHub (owner, 2026-12-17); `.github/workflows/release.yml` builds once and runs none. `ci.yml` runs Linux and Windows on `main` and on pull requests; its macOS job runs only by hand.
