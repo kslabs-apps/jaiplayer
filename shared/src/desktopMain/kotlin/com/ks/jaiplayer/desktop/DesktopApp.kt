@@ -266,15 +266,12 @@ fun runDesktopApp(config: DesktopConfig) {
             LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { host.reduceMotion } }
             // Never smaller than the layouts are made for; remember the frame (not in full screen).
             LaunchedEffect(Unit) {
-                val scale = { screenScale(window) }
-                window.minimumSize = minimumPixels(scale()).let { java.awt.Dimension(it.first, it.second) }
+                window.minimumSize = MINIMUM_WINDOW
                 var lastSaved = restored
                 snapshotFlow { Triple(windowState.placement, windowState.size, windowState.position) }.collect { (placement, size, position) ->
                     if (placement == WindowPlacement.Fullscreen || !size.isSpecified || !position.isSpecified) return@collect
-                    // The window system's own minimum is not scaled the same way at every Windows scale: keep 480x360 dp here.
                     if (placement == WindowPlacement.Floating) {
-                        window.minimumSize = minimumPixels(scale()).let { java.awt.Dimension(it.first, it.second) }
-                        val least = atLeastMinimum(size, scale())
+                        val least = atLeastMinimum(size)
                         if (least != size) { windowState.size = least; return@collect }
                     }
                     if (placement == WindowPlacement.Floating) fullScreenMemory.noteNormal(FrameAccess(window))

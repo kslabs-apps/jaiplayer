@@ -89,41 +89,16 @@ class FullScreenMemoryTest {
     }
 
     // issue: JP-014
-    @Test
-    fun theMinimumIs480By360DpWhateverTheScale() {
-        // The window's own units are physical pixels on the laptop: 480x360 dp is 600x450 at 125%.
-        assertEquals(DpSize(600.dp, 450.dp), atLeastMinimum(DpSize(480.dp, 360.dp), 1.25f))
-        assertEquals(DpSize(720.dp, 540.dp), atLeastMinimum(DpSize(480.dp, 360.dp), 1.5f))
-        assertEquals(DpSize(840.dp, 630.dp), atLeastMinimum(DpSize(600.dp, 450.dp), 1.75f))
-        assertEquals(DpSize(900.dp, 700.dp), atLeastMinimum(DpSize(900.dp, 700.dp), 1.25f))
-        assertEquals(DpSize(480.dp, 360.dp), atLeastMinimum(DpSize(100.dp, 100.dp), 1f))
-        assertEquals(600 to 450, minimumPixels(1.25f))
-        assertEquals(720 to 540, minimumPixels(1.5f))
-        assertEquals(840 to 630, minimumPixels(1.75f))
-        assertEquals(480 to 360, minimumPixels(1f))
-        assertEquals(960 to 720, minimumPixels(2f))
-    }
-
-    // The minimum is one size in dp; the window's own unit is a physical pixel, so a request at 150% for 640x480 is raised to
-    // 720x540 units, which is 480x360 dp at every scale (JP-029: not a different minimum per scale).
-    @Test
-    fun theMinimumIsTheSameDpAtEveryScale() {
-        for (scale in listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 3f)) {
-            val (w, h) = minimumPixels(scale)
-            assertEquals(480f, w / scale, 0.6f / scale)
-            assertEquals(360f, h / scale, 0.6f / scale)
-        }
-        assertEquals(DpSize(720.dp, 540.dp), atLeastMinimum(DpSize(640.dp, 480.dp), 1.5f))
-        assertEquals(DpSize(640.dp, 480.dp), atLeastMinimum(DpSize(640.dp, 480.dp), 1f))
-    }
-
     // issue: JP-041
+    // issue: JP-043
     @Test
-    fun aRetinaMacsWindowHasTheSameMinimumInPoints() {
-        assertEquals(1f, unitsPerDp(2f, mac = true))
-        assertEquals(1.25f, unitsPerDp(1.25f, mac = false))
-        assertEquals(1f, unitsPerDp(Float.NaN, mac = false))
-        assertEquals(480 to 360, minimumPixels(unitsPerDp(2f, mac = true)))
+    fun theMinimumIs480By360DpAndNoDisplayScaleEnlargesIt() {
+        assertEquals(java.awt.Dimension(480, 360), MINIMUM_WINDOW)
+        assertEquals(DpSize(480.dp, 360.dp), atLeastMinimum(DpSize(100.dp, 100.dp)))
+        assertEquals(DpSize(480.dp, 360.dp), atLeastMinimum(DpSize(480.dp, 360.dp)))
+        assertEquals(DpSize(900.dp, 700.dp), atLeastMinimum(DpSize(900.dp, 700.dp)))
+        val scaled = java.io.File("src/desktopMain").walkTopDown().filter { it.extension == "kt" && "minimumSize" in it.readText() && "defaultTransform" in it.readText() }
+        assertEquals(emptyList(), scaled.toList())
     }
 
     // issue: JP-015

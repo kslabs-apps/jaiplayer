@@ -1,3 +1,9 @@
+# 2026-12-17
+
+* **Update**: [Built-in self-test](self-test.md): the step `tracks.dolby` on Android and Google TV (the app's own AC-3 decoder). [Issues](issues.md): `JP-043`, the smallest window on scaled Windows displays.
+* **Fix**: [Built-in self-test](self-test.md): the last pixels of a list item scrolled almost out of sight are no layout fault (`TvRemoteTest`); found on a phone with Android 17.
+* **Update**: [Built-in self-test](self-test.md): it reads the screen afresh each time, so it sees the focus move on a real Google TV, where it now passes.
+
 # 2026-12-16
 
 * **New**: [Names](names.md): the app is called JaiPlayer (JP-042); ids, data folders, upgrade codes and release file names keep the first name, pinned by `NamesTest`.

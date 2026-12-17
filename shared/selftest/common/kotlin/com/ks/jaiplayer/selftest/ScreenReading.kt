@@ -34,6 +34,11 @@ internal fun readDump(xml: ByteArray, appPackage: String): List<ScreenNode> {
     return elements(doc.documentElement).filter { it.getAttribute("package") == appPackage }.map(::read)
 }
 
+private const val VISIBLE = "visible"
+
+/** The audit's smallest size for an item, in pixels. */
+private const val SLIVER = 8f
+
 /**
  * The window and what it shows as boxes for the layout audit. An item is cut to the scrolling area it lies in: what is
  * scrolled out of sight is not a layout fault.
@@ -43,7 +48,10 @@ internal fun screenBoxes(roots: List<ScreenNode>, width: Int, height: Int): Pair
         val (l, t) = maxOf(n.left.toFloat(), clip.left) to maxOf(n.top.toFloat(), clip.top)
         val (r, b) = minOf(n.right.toFloat(), clip.right) to minOf(n.bottom.toFloat(), clip.bottom)
         if (l >= r || t >= b) return null
-        val inside = if (n.scrollable) Box("visible", l, t, r, b) else clip
+        // The edge of a list shows the last sliver of an item scrolled almost out of sight.
+        val atEdge = l <= clip.left || t <= clip.top || r >= clip.right || b >= clip.bottom
+        if (clip.id == VISIBLE && atEdge && minOf(r - l, b - t) < SLIVER) return null
+        val inside = if (n.scrollable) Box(VISIBLE, l, t, r, b) else clip
         val kids = n.children.mapNotNull { box(it, inside) }
         if (n.labels.isEmpty() && kids.isEmpty()) return null
         return Box(n.labels.firstOrNull() ?: "group", l, t, r, b, kids, scrollable = n.scrollable)
