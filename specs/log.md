@@ -1,5 +1,6 @@
 # 2026-12-17
 
+* **Update**: [Built-in self-test](self-test.md): the release build runs it on Mac, Windows and Android; on Google TV it is run on a real TV before each release, because adb does not see GitHub's TV emulator (run 49957794406).
 * **Update**: [Built-in self-test](self-test.md): the size step's large window is no larger than the screen has room for (the GitHub Windows runner's is 1024x768; practice run 49955213540 stopped there).
 * **Update**: [Built-in self-test](self-test.md): the step `tracks.dolby` on Android and Google TV (the app's own AC-3 decoder). [Issues](issues.md): `JP-043`, the smallest window on scaled Windows displays.
 * **Fix**: [Built-in self-test](self-test.md): the last pixels of a list item scrolled almost out of sight are no layout fault (`TvRemoteTest`); found on a phone with Android 17.
