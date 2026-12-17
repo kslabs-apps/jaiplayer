@@ -70,7 +70,9 @@ jobs:
       size-budgets: "specs/budgets.json"
       # The DEV build of the same commit must pass its built-in self-test on every platform before anything is drafted
       # (specs/self-test.md): the desktop run is KS_SELFTEST=1, the Android and TV runs are the androidTest suite.
-      self-test: "mac windows android google-tv"
+      # Google TV: run on a real TV before each release, until GitHub's TV emulator can be reached by adb
+      # (runs 49957794406: it boots, adb never sees it). Then add google-tv here again.
+      self-test: "mac windows android"
       self-test-app: ks-jaiplayer
       self-test-required: selftest-required.json
       self-test-timeout: "240"
