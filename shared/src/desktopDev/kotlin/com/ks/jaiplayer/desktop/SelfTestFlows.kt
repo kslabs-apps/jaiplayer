@@ -19,6 +19,7 @@ import com.ks.utility.playbackengine.player.PlaybackStatus
 import com.ks.utility.playbackui.PlayerEvent
 import com.ks.utility.playbackui.SoundMode
 import com.ks.utility.selftest.LayoutAudit
+import java.awt.GraphicsEnvironment
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
@@ -224,7 +225,9 @@ internal class SelfTestFlows(
         // The smallest window the app allows: 480x360 dp, which are the window's own units on every system (JP-041, JP-043).
         val least = scene.window.minimumSize
         val small = DpSize(maxOf(MIN_WINDOW_WIDTH_DP, least.width).dp, maxOf(MIN_WINDOW_HEIGHT_DP, least.height).dp)
-        val large = DpSize(maxOf(1120, least.width).dp, maxOf(720, least.height).dp)
+        // The usual size, or what the screen has room for: Windows makes no window larger than a small screen.
+        val room = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+        val large = DpSize(maxOf(minOf(1120, room.width), least.width).dp, maxOf(minOf(720, room.height), least.height).dp)
         // Hindi has the longest labels; wait for ProvideLanguage to update the JVM locale and recompose the screen.
         app.chooseLanguage(LanguageChoice.Hindi)
         val settingsLabel = until("the home screen in Hindi") {
