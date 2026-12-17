@@ -68,16 +68,7 @@ jobs:
       ci-workflow: "ci.yml"
       ci-tested: "android mac windows"
       size-budgets: "specs/budgets.json"
-      # The DEV build of the same commit must pass its built-in self-test on every platform before anything is drafted
-      # (specs/self-test.md): the desktop run is KS_SELFTEST=1, the Android and TV runs are the androidTest suite.
-      # Google TV: run on a real TV before each release, until GitHub's TV emulator can be reached by adb
-      # (runs 49957794406: it boots, adb never sees it). Then add google-tv here again.
-      self-test: "mac windows android"
-      self-test-app: ks-jaiplayer
-      self-test-required: selftest-required.json
-      self-test-timeout: "240"
-      self-test-android-tasks: ":mobile:android:connectedDebugAndroidTest -Pks.selftest=true"
-      self-test-tv-tasks: ":tv:google-tv:connectedDebugAndroidTest -Pks.selftest=true"
+      # No self-test here: it runs on real devices before the tag (owner, 2026-12-17; specs/self-test.md).
       # DEV builds only: the pinned downloads kept between runs, each checked by SHA-256 on every
       # use. A production build uses no cache.
       native-cache-paths: |
