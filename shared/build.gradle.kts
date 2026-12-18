@@ -34,6 +34,8 @@ kotlin {
             // The player and its engines; the apps and plugins see its types.
             api(libs.ks.playback.engine)
             api(libs.ks.playback.ui)
+            // The shared updater: its section in Settings, its pop-up and the installers.
+            api(libs.ks.app.update.ui)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)

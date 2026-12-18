@@ -23,6 +23,7 @@ rootProject.name = "ks-jaiplayer"
 // Generic KS-Suite helpers (com.ks:utility), the playback engine and the shared player screen,
 // from the pinned submodule.
 includeBuild("ks-utility/kotlin")
+includeBuild("ks-utility/kotlin/utility-app-update-ui")
 includeBuild("ks-utility/kotlin/playback-engine")
 includeBuild("ks-utility/kotlin/playback-ui")
 

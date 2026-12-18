@@ -1,6 +1,6 @@
 # JaiPlayer privacy policy
 
-Last updated: 16 December 2026
+Last updated: 19 December 2026
 
 JaiPlayer does not collect, store or share any personal data. It has no account, no analytics, no crash reporting and no ads.
 
@@ -11,7 +11,7 @@ JaiPlayer does not collect, store or share any personal data. It has no account,
 
 ## When the app uses the network
 - **Playing a link you open.** When you open an http or https stream link (for example from Griha Hub), the app connects to that address to play it.
-- **Update check, only in the version from GitHub.** At most once a day the GitHub version asks GitHub (`api.github.com`) whether a newer version is out, and downloads it if you choose to update. You can turn this off in Settings. GitHub's own privacy statement applies to that request. The version from Google Play has no update check; Google Play updates it.
+- **Update check, only in the version from GitHub, and off until you turn it on.** When you press **Check for updates**, or at most once every 3 days when you open the app with **Check for updates automatically** turned on, the app reads a small file on the KS Labs site (`kslabs-apps.github.io`, hosted by GitHub) that names the newest version. If that file cannot be read after you press the button, it asks GitHub (`api.github.com`) instead. If you choose **Install**, it downloads the new version from GitHub. Nothing about you, your device or your files is sent; like every web request, these show GitHub your internet address, and GitHub's own privacy statement applies. The version from Google Play has no update check; Google Play updates it.
 
 Nothing else is sent.
 

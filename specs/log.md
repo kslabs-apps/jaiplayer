@@ -1,3 +1,7 @@
+# 2026-12-19
+
+* **Update**: [Module layout](module-layout.md) and [Issues](issues.md): the app's own updater is replaced by ks-utility's (`com.ks:utility-app-update-ui`, decision D67): off at first, every 3 days, a pop-up with Not now and Install. The tests of JP-017, JP-018, JP-034 and JP-035 moved to `AppUpdaterTest`.
+
 # 2026-12-17
 
 * **Update**: [Built-in self-test](self-test.md): the release build runs it on Mac, Windows and Android; on Google TV it is run on a real TV before each release, because adb does not see GitHub's TV emulator (run 49957794406).

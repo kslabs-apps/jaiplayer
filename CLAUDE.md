@@ -24,7 +24,7 @@ Multi-platform media player for Android, Google TV, Windows, and macOS.
 |---|---|---|
 | `:shared:playback` | `shared/playback/` | The playback module (`specs/playback-module.md`), also used by other apps: engine interface and engines (Media3, libVLC), audio fallback, effects, colour/HDR, macOS video layer, video surface. No screens, settings or plugins |
 | `:shared` | `shared/src/commonMain` | Player controls, playlist, plugin API, built-in plugins, the whole UI. **No platform imports.** |
-| | `shared/src/jvmSharedMain` | JVM code for desktop and Android: app updates (ks-utility) |
+| | `shared/src/jvmSharedMain` | JVM code for desktop and Android: the set-up of ks-utility's shared updater |
 | | `shared/src/desktopMain` | Desktop app runner |
 | | `shared/src/androidMain` | Everything both Android apps run: the activity, manifest, pickers, picture-in-picture, updates |
 | `:shared:ffmpeg` | `shared/ffmpeg/` | Android: FFmpeg AC-3/E-AC-3 decoders, built from source (LGPL, `specs/licences.md`) |

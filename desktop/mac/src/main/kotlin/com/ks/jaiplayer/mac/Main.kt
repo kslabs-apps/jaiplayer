@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit
 
 /** macOS entry point: the system menu bar and Finder "Open With". Plays through the libVLC bundled in the app. */
 fun main(args: Array<String>) {
+    // First of all, so an update that brought this version knows that it starts (the previous app comes back otherwise).
+    com.ks.utility.appupdate.UpdateConfirm.onStart()
     // A DEV build started with KS_SELFTEST=1 runs as an accessory app, so it never takes the focus; a production build does nothing here.
     com.ks.jaiplayer.desktop.prepareSelfTestProcess()
     System.setProperty("apple.laf.useScreenMenuBar", "true")

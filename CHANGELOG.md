@@ -2,7 +2,13 @@
 
 All notable changes to JaiPlayer, named KS JaiPlayer before. Versions follow [SemVer](https://semver.org/); the version comes from the git tag. Earlier releases are described on their release pages.
 
-## [Unreleased]
+## [1.18.0] - Unreleased
+
+- **Updates that ask first:** the app looks for a new version only when you press Check for updates, or every 3 days if you turn that on. It shows what is new, and Install or Not now is your choice.
+- **Safer updates on a Mac:** if a new version cannot start, the previous one comes back by itself, and Settings says so.
+- **Smoother updates on Windows:** the app closes before the installer starts, so no file is in use.
+
+## [1.17.1] - 2026-12-17
 
 - **New name: JaiPlayer (JP-042).** KS JaiPlayer is now called JaiPlayer. Your settings, recent files, resume positions and plugins stay.
 - **Install this version once by hand.** The KS JaiPlayer versions look for updates at the old address, so they do not find this one. Later versions update themselves again.

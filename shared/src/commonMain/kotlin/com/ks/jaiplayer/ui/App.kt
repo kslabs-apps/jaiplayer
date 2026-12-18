@@ -9,11 +9,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import com.ks.jaiplayer.resources.Res
+import com.ks.jaiplayer.resources.app_name
 import com.ks.jaiplayer.resources.common_close
 import com.ks.jaiplayer.resources.error_cannot_open
 import com.ks.jaiplayer.resources.error_folder_empty
 import com.ks.jaiplayer.resources.error_folder_unreadable
 import com.ks.jaiplayer.resources.error_not_found
+import com.ks.utility.appupdate.ui.UpdatePopup
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.Modifier
 
@@ -37,6 +39,7 @@ fun JaiPlayerApp(app: JaiPlayerState) {
                     MediaBrowser(library, mode, onFile = { app.browsed(listOf(it)) }, onFolder = app::browsed, onClose = { app.browse = null })
                 }
                 if (app.showSettings) SettingsDialog(app)
+                app.updates?.let { UpdatePopup(it, stringResource(Res.string.app_name)) }
                 app.openProblem?.let { problem ->
                     AlertDialog(
                         onDismissRequest = { app.openProblem = null },

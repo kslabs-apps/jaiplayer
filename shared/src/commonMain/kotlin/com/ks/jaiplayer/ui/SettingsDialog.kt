@@ -95,7 +95,7 @@ fun SettingsDialog(app: JaiPlayerState) {
                         Modifier.fillMaxWidth()
                             .bringIntoViewRequester(updatesInView)
                             .then(if (highlightUpdates) Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f), MaterialTheme.shapes.small).padding(8.dp) else Modifier),
-                    ) { UpdateSection(it) }
+                    ) { com.ks.utility.appupdate.ui.UpdatesSection(it) }
                 }
             }
         },

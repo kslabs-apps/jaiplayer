@@ -45,7 +45,7 @@ class NamesTest {
     @Test fun anInstallerReplacesTheOldProgram() {
         assertContains(text("desktop/windows/build.gradle.kts"), "upgradeUuid = if (dev) \"b8e3c1d7-4f26-4a9e-8d05-7c2f9a61e4b0\" else \"5d0f2a4e-8a3b-4f7e-9c51-2b6f1e0c7a93\"")
         assertContains(text("desktop/mac/build.gradle.kts"), "bundleID = if (dev) \"com.ks.jaiplayer.dev\" else \"com.ks.jaiplayer\"")
-        assertContains(text("shared/src/desktopMain/kotlin/com/ks/jaiplayer/desktop/DesktopUpdates.kt"), "Trust(\"com.ks.jaiplayer\",", message = "the updater's app id")
+        assertContains(text("shared/src/desktopMain/kotlin/com/ks/jaiplayer/desktop/DesktopUpdates.kt"), "bundleId = \"com.ks.jaiplayer\",", message = "the updater's app id")
         assertContains(text("build.gradle.kts"), "applicationId = \"com.ks.jaiplayer\"", message = "the phone and Google TV apps")
         val release = text(".github/workflows/release.yml")
         assertContains(release, "\n      app-name: ks-jaiplayer\n", message = "the release files' names")

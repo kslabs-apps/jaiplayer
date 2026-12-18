@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.map
 import com.ks.jaiplayer.settings.languageChoice
 import com.ks.jaiplayer.settings.resolveLanguage
 import com.ks.jaiplayer.settings.setLanguageChoice
-import com.ks.jaiplayer.update.UpdateService
+import com.ks.utility.appupdate.ui.AppUpdates
 
 enum class Screen { Home, Player }
 
@@ -60,8 +60,8 @@ class JaiPlayerState(
     /** The system's preferred languages, most preferred first (BCP 47 tags). */
     private val systemLanguages: List<String>,
     plugins: List<JaiPlugin> = emptyList(),
-    /** App updates from GitHub; null where the platform has none. */
-    val updates: UpdateService? = null,
+    /** The shared updater; null in the Google Play build. */
+    val updates: AppUpdates? = null,
     /** Runs on the interface's thread; the player's state is made in it. */
     private val scope: CoroutineScope = MainScope(),
 ) {
@@ -76,7 +76,7 @@ class JaiPlayerState(
     var fullScreen by mutableStateOf(false)
     var languageChoice by mutableStateOf(settings.languageChoice())
         private set
-    /** The Help menu's "Check for updates": Settings opens scrolled to "App updates" and marks it. */
+    /** The Help menu's "Check for updates": Settings opens scrolled to "Updates" and marks it. */
     var showUpdatesInSettings by mutableStateOf(false)
     var showSettings by mutableStateOf(false)
 

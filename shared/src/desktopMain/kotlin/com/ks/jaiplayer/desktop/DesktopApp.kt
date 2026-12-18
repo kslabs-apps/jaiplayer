@@ -178,11 +178,17 @@ fun runDesktopApp(config: DesktopConfig) {
         val pluginManager = remember { selfTest?.let { DesktopPlugins(settings, config.plugins, it.pluginsFolder) } ?: DesktopPlugins(settings, config.plugins) }
         val theme = remember { com.ks.jaiplayer.theme.ThemeModeSetting(settings) }
         val host = remember { DesktopHost(config.nativeFolderDialog, config.folderPicker, pluginManager, if (config.transparentTitleBar) MAC_TITLE_BAR_DP else 0, theme) { windowRef[0] } }
-        val updater = remember { desktopUpdater(settings) { engine.release() } }
-        val app = remember { JaiPlayerState(engine, host, settings, config.systemLanguages, pluginManager.active(), updater) }
+        // Set below: the updater lets go of everything as Quit does, so no file is in use when the installer starts.
+        val letGo = remember { arrayOf({}) }
+        val shownApp = remember { arrayOfNulls<JaiPlayerState>(1) }
+        val updater = remember {
+            desktopUpdater(settings, isBusy = { shownApp[0]?.screen == Screen.Player }, beforeQuit = { java.awt.EventQueue.invokeAndWait { letGo[0]() } })
+        }
+        val app = remember { JaiPlayerState(engine, host, settings, config.systemLanguages, pluginManager.active(), updater).also { shownApp[0] = it } }
 
         // The last position is recorded, then saved to disk before the app goes (AST-036).
         val release = { app.onBackground(); (settings as? PrefsSettingsStore)?.flushNow(); config.integration?.stop(); engine.release() }
+        letGo[0] = release
         val quit = { release(); exitApplication() }
         // A self-test run shows its window only once it is behind all others (SelfTestHooks.beforeShow).
         val shown = remember { mutableStateOf(selfTest == null) }
@@ -200,6 +206,12 @@ fun runDesktopApp(config: DesktopConfig) {
         ) {
             windowRef[0] = window
             LaunchedEffect(Unit) { com.ks.utility.playbackengine.vlc.FrameStats.mark("windowComposed") }
+            if (selfTest == null) LaunchedEffect(Unit) {
+                // The first picture is there: a Mac update is kept from now on, and an update may be shown.
+                repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+                com.ks.utility.appupdate.UpdateConfirm.confirmStartup()
+                updater?.onAppOpened()
+            }
             if (shown.value) selfTest?.Drive(SelfTestScene(app, engine, window, windowState, release))
             // DEV test hook: what is on screen, to the file named by JAIPLAYER_STATE_FILE (StateReport).
             StateReport.target(DesktopVariant.isDev)?.let { file ->
@@ -387,7 +399,7 @@ private fun appMenus(app: JaiPlayerState, config: DesktopConfig, quit: () -> Uni
     ) else null
     val updates = app.updates
     val help = buildList {
-        // Check for updates: the same action as in Settings (a DEV build answers that it looks for no production version).
+        // Check for updates: the same action as in Settings, which shows the answer.
         if (updates != null) add(MenuItemNode(stringResource(Res.string.common_app_update_check_button), onClick = {
             app.showSettings = true
             app.showUpdatesInSettings = true

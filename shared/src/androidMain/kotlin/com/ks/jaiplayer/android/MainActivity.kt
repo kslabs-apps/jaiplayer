@@ -62,7 +62,7 @@ import com.ks.jaiplayer.ui.JaiPlayerState
 import com.ks.jaiplayer.ui.MediaLibrary
 import com.ks.jaiplayer.ui.PlatformHost
 import com.ks.jaiplayer.ui.Screen
-import com.ks.jaiplayer.update.GitHubUpdater
+import com.ks.utility.appupdate.ui.SharedAppUpdates
 
 /**
  * The one activity of both Android apps, declared in this module's manifest. The phone app
@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     /** Null in the Google Play build, which Play updates. */
-    private var updater: GitHubUpdater? = null
+    private var updater: SharedAppUpdates? = null
     private var onMediaPicked: ((MediaRef) -> Unit)? = null
     private var onFolderPicked: ((List<MediaRef>) -> Unit)? = null
     private var onSubtitlePicked: ((String) -> Unit)? = null
@@ -139,15 +139,8 @@ class MainActivity : ComponentActivity() {
         }
         val settings = PrefsStore(getSharedPreferences("settings", MODE_PRIVATE))
         themeSetting = com.ks.jaiplayer.theme.ThemeModeSetting(settings)
-        // The Play build has no updater (the store updates it). A DEV build (ID ending .dev) never offers production
-        // files, but has the "Check for updates" action, which says so.
-        val isDev = packageName.endsWith(".dev")
-        // One updater per process, kept by the application (AST-032): a recreated activity gets the same one and schedule.
-        updater = AndroidUpdates.obtain(this, settings, updatePlatformOf(form), enabled = !isPlayBuild(this) && !isDev)
-        val updates: com.ks.jaiplayer.update.UpdateService? = updater
-            ?: if (isDev) com.ks.jaiplayer.update.DevUpdateService(
-                runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "0.0.0",
-            ) else null
+        // The Play build has no updater (the store updates it). One per process (AST-032).
+        updater = if (isPlayBuild(this)) null else AndroidUpdates.obtain(this, settings, updatePlatformOf(form))
         app = JaiPlayerState(
             engine = engine,
             host = host(form, settings),
@@ -155,8 +148,11 @@ class MainActivity : ComponentActivity() {
             systemLanguages = LocaleList.getDefault().let { list -> (0 until list.size()).map { list[it].toLanguageTag() } },
             // Google TV: unfinished files appear on the home screen's Continue watching row.
             plugins = builtInPlugins(onResumeChanged = if (form == FormFactor.Tv) WatchNext(this)::publish else { _ -> }),
-            updates = updates,
+            updates = updater,
         )
+        AndroidUpdates.show(app)
+        // After the first picture; a rotation is not an opening.
+        if (savedInstanceState == null) window.decorView.post { updater?.onAppOpened() }
         session = PlayerSession(
             this, engine,
             hasNext = { app.playlist?.hasNext == true },
@@ -385,8 +381,6 @@ class MainActivity : ComponentActivity() {
         session.release()
         pipActions.unregister()
         app.dispose()
-        // The installer no longer opens from this screen; an install in progress goes on and opens from the next one.
-        AndroidUpdates.detach(this)
         if (isFinishing) engine.release()
     }
 

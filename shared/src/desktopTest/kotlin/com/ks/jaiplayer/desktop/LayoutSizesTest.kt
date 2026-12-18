@@ -26,7 +26,7 @@ import com.ks.jaiplayer.ui.FormFactor
 import com.ks.jaiplayer.ui.JaiPlayerApp
 import com.ks.jaiplayer.ui.JaiPlayerState
 import com.ks.jaiplayer.ui.PlatformHost
-import com.ks.jaiplayer.update.DevUpdateService
+import com.ks.jaiplayer.FakeUpdates
 import com.ks.utility.playbackengine.player.MediaRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -164,7 +164,7 @@ class LayoutSizesTest {
         for ((choice, title, close) in cases) {
             // 960x540 dp corresponds to 1920x1080 px at 2x scale on Google TV.
             runDesktopComposeUiTest(width = 960, height = 540) {
-                val state = JaiPlayerState(FakeEngine(), tvHost, MemorySettingsStore(), listOf("en"), emptyList(), DevUpdateService("1.16.1-dev+abc"), scope = CoroutineScope(Dispatchers.Unconfined))
+                val state = JaiPlayerState(FakeEngine(), tvHost, MemorySettingsStore(), listOf("en"), emptyList(), FakeUpdates(), scope = CoroutineScope(Dispatchers.Unconfined))
                 state.chooseLanguage(choice)
                 state.showSettings = true
                 setContent { JaiPlayerApp(state) }

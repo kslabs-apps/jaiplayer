@@ -52,6 +52,7 @@ androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", 
 
 # First-party: the ks-utility submodule, included with includeBuild in settings.gradle.kts (no version).
 ks-utility = { module = "com.ks:utility" }
+ks-app-update-ui = { module = "com.ks:utility-app-update-ui" }
 ks-playback-engine = { module = "com.ks:playback-engine" }
 ks-playback-ui = { module = "com.ks:playback-ui" }
 # The built-in self-test helpers: DEV builds and androidTest only, never a production build (specs/self-test.md).

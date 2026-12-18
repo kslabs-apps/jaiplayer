@@ -17,6 +17,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.ks.jaiplayer.FakeEngine
+import com.ks.jaiplayer.FakeUpdates
 import com.ks.jaiplayer.resources.Res
 import com.ks.jaiplayer.resources.settings_match_frame_rate
 import com.ks.jaiplayer.resources.settings_match_frame_rate_hint
@@ -52,15 +54,10 @@ import com.ks.jaiplayer.ui.PlatformHost
 import com.ks.jaiplayer.ui.PluginInfo
 import com.ks.jaiplayer.ui.PluginManager
 import com.ks.jaiplayer.ui.SettingDropDown
-import com.ks.jaiplayer.update.DevUpdateService
-import com.ks.jaiplayer.update.OpenedOn
-import com.ks.jaiplayer.update.UpdateService
-import com.ks.jaiplayer.update.UpdateStatus
+import com.ks.utility.appupdate.ui.UpdateTags
 import com.ks.utility.playbackengine.player.MediaRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -72,17 +69,6 @@ private class FakePlugins : PluginManager {
     override fun isOn(id: String) = on[id] ?: false
     override fun set(id: String, on: Boolean) { this.on[id] = on }
     override fun openFolder() {}
-}
-
-private class FakeUpdates(auto: Boolean = true) : UpdateService {
-    override val currentVersion = "1.16.2"
-    override val isDevBuild = false
-    override val status: StateFlow<UpdateStatus> = MutableStateFlow(UpdateStatus.Idle)
-    val autoFlow = MutableStateFlow(auto)
-    override val autoCheck: StateFlow<Boolean> = autoFlow
-    override fun setAutoCheck(enabled: Boolean) { autoFlow.value = enabled }
-    override fun checkNow() {}
-    override fun install() {}
 }
 
 private class SettingsHost(
@@ -250,7 +236,7 @@ class SettingDropDownTest {
         DeviceSetting(Res.string.settings_tunneling, Res.string.settings_tunneling_hint, { false }, {}),
     )
 
-    private fun state(host: PlatformHost, store: MemorySettingsStore, updates: UpdateService? = null) =
+    private fun state(host: PlatformHost, store: MemorySettingsStore, updates: com.ks.utility.appupdate.ui.AppUpdates? = null) =
         JaiPlayerState(FakeEngine(), host, store, listOf("en"), emptyList(), updates, scope = CoroutineScope(Dispatchers.Unconfined))
 
     // issue: JP-031
@@ -273,14 +259,15 @@ class SettingDropDownTest {
                     if (host.rotation != null) add("rotation")
                     host.deviceSettings.indices.forEach { add("device.$it") }
                     if (host.plugins != null) add("plugin.recent-files")
-                    add("update.auto")
                 }
                 for (id in expected) onNodeWithTag("dropdown:$id").assertIsDisplayed()
                 val unwanted = SemanticsMatcher("a radio button or a switch") {
                     val role = it.config.getOrNull(SemanticsProperties.Role)
                     role == Role.RadioButton || role == Role.Switch || role == Role.Checkbox
                 }
-                assertEquals(0, onAllNodesMatching(unwanted).size, "$name/$language: no radio button, switch or checkbox is left in Settings")
+                // The suite's shared Updates section has the only switch (ks-utility, specs/app-update.md, D67).
+                assertEquals(1, onAllNodesMatching(unwanted).size, "$name/$language: no other radio button, switch or checkbox is left in Settings")
+                onNodeWithTag(UpdateTags.AUTOMATIC).assertIsOff()
                 // The check for updates action stays a button.
                 assertTrue(onAllNodesMatching(SemanticsMatcher("a button") { it.config.getOrNull(SemanticsProperties.Role) == Role.Button }).isNotEmpty())
             }
@@ -337,9 +324,9 @@ class SettingDropDownTest {
     }
 
     @Test
-    fun onOffSettingsAndPluginsAndAutoUpdateAreOnOffDropDownsThatApplyAtOnce() = runDesktopComposeUiTest(width = 900, height = 3000) {
+    fun onOffSettingsAndPluginsAreOnOffDropDownsAndEachChoiceAppliesAtOnce() = runDesktopComposeUiTest(width = 900, height = 3000) {
         val plugins = FakePlugins()
-        val updates = FakeUpdates(auto = true)
+        val updates = FakeUpdates()
         var matchFrameRate = true
         val device = listOf(DeviceSetting(Res.string.settings_match_frame_rate, Res.string.settings_match_frame_rate_hint, { matchFrameRate }, { matchFrameRate = it }))
         val app = state(SettingsHost(FormFactor.Desktop, null, plugins, device), MemorySettingsStore(), updates)
@@ -356,10 +343,8 @@ class SettingDropDownTest {
         onNodeWithTag("dropdown:plugin.recent-files:item:1").performClick(); waitForIdle()
         assertEquals(false, plugins.on["recent-files"])
 
-        onNodeWithTag("dropdown:update.auto").performScrollTo()
-        onNodeWithTag("dropdown:update.auto").performClick(); waitForIdle()
-        onNodeWithTag("dropdown:update.auto:item:1").performClick(); waitForIdle()
-        assertFalse(updates.autoFlow.value)
+        onNodeWithTag(UpdateTags.AUTOMATIC).performScrollTo().performClick(); waitForIdle()
+        assertTrue(updates.state.value.automatic)
     }
 
     @Test
@@ -393,7 +378,7 @@ class SettingDropDownTest {
                 }
                 waitForIdle()
                 val dialog = onNode(isDialog()).getBoundsInRoot()
-                for (id in listOf("language", "theme", "rotation", "device.0", "device.1", "plugin.recent-files", "update.auto")) {
+                for (id in listOf("language", "theme", "rotation", "device.0", "device.1", "plugin.recent-files")) {
                     val node = onNodeWithTag("dropdown:$id")
                     node.performScrollTo()
                     node.assertIsDisplayed()
