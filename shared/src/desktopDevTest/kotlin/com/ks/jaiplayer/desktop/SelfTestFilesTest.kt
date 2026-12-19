@@ -55,7 +55,8 @@ class SelfTestFilesTest {
         }
     }
 
-    @Test // issue: JP-045
+    // issue: JP-045
+    @Test
     fun aFileThatIsRefusedForAMomentIsReplacedAndOneThatStaysRefusedIsAnError() {
         var tries = 0
         whileRefused { if (++tries < 3) throw AccessDeniedException("s.properties") }

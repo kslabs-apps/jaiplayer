@@ -421,10 +421,11 @@ class SettingDropDownTest {
         onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
 
     /**
-     * issue: JP-044. The list is still on the screen when the window gets wider and the field moves beside its label. The setting used
+     * The list is still on the screen when the window gets wider and the field moves beside its label. The setting used
      * to make its field anew while it was laid out; Compose then measured the list it had just closed ("RootNodeOwner is already
      * disposed") and the window stood still.
      */
+    // issue: JP-044
     @Test fun anOpenListOutlivesANewWindowSize() = runDesktopComposeUiTest(width = 1280, height = 800) {
         var width by mutableStateOf(STACK_BELOW - 40.dp)
         setContent {
