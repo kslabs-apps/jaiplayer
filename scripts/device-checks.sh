@@ -46,6 +46,16 @@ for dev in "$TV" "$PHONE"; do
   for perm in READ_MEDIA_AUDIO READ_MEDIA_VIDEO; do adb -s "$dev" shell pm grant com.ks.jaiplayer.dev "android.permission.$perm" 2>/dev/null || true; done
 done
 
+# Sets w and focus of the guard that calls it. While an app starts no window has the focus ("null", seen on the real TV
+# after a cold start, 2026-12-19): wait up to 10 s for one. Nothing is sent meanwhile.
+read_focus() {
+  local n
+  for n in $(seq 1 20); do
+    w="$(A shell dumpsys window)"; focus="$(grep -m1 mCurrentFocus <<<"$w")"
+    case "$focus" in *"=null"*|"") sleep 0.5;; *) return 0;; esac
+  done
+}
+
 if [ -n "$TV" ]; then
   # A 1-minute colour-bar clip with sound, made here, pushed to aiDevTest only.
   clip="$out_root/jp-test-clip.mp4"
@@ -59,7 +69,7 @@ if [ -n "$TV" ]; then
     ( export ADB_SERIAL="$TV" LANG_CODE=en OUT="$out_root/tv-lang"; source "$root/scripts/jaiplayer-tv-crawl.sh"; mkdir -p "$OUT"; FAILS=0
       # The drop-down's list is the app's own pop-up window: allowed only while the focused app is the DEV app.
       guard_focus() {
-        local w focus; w="$(A shell dumpsys window)"; focus="$(grep -m1 mCurrentFocus <<<"$w")"
+        local w focus; read_focus
         case "$focus" in *"$PKG"*) return 0;; esac
         case "$focus" in *"Pop-Up Window"*) grep -m1 mFocusedApp <<<"$w" | grep -q "$PKG/" && return 0;; esac
         echo "STOP: the window in front is not $PKG or its pop-up, so nothing is tapped: $focus" >&2; exit 3
@@ -85,7 +95,7 @@ if [ -n "$PHONE" ]; then
       # The Language drop-down's list is the app's own pop-up window over its activity: allowed only while the focused
       # app is the DEV app; anything else stops the run as before.
       guard_focus() {
-        local w focus; w="$(A shell dumpsys window)"; focus="$(grep -m1 mCurrentFocus <<<"$w")"
+        local w focus; read_focus
         case "$focus" in *"$PKG"*) return 0;; esac
         case "$focus" in *"Pop-Up Window"*) grep -m1 mFocusedApp <<<"$w" | grep -q "$PKG/" && return 0;; esac
         echo "STOP: the window in front is not $PKG or its pop-up, so nothing is tapped: $focus" >&2
