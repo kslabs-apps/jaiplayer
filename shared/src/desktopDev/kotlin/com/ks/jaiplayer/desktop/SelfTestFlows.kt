@@ -202,8 +202,10 @@ internal class SelfTestFlows(
         app.controller.seekTo(LEFT_AT_MS)
         until("the position near 50 s") { engine.state.value.positionMs.takeIf { abs(it - LEFT_AT_MS) < 4_000 } }
         delay(1_000)
+        val left = engine.state.value
         app.closePlayer()
-        val saved = until("the saved position") { ResumePositions(resumeSettings).get(files.clipA.uri)?.takeIf { abs(it.positionMs - LEFT_AT_MS) < 8_000 } }
+        val after = ResumePositions(resumeSettings).get(files.clipA.uri)
+        val saved = until("the saved position (left ${left.status} at ${left.positionMs} of ${left.durationMs}, then saved: ${after?.positionMs})") { ResumePositions(resumeSettings).get(files.clipA.uri)?.takeIf { abs(it.positionMs - LEFT_AT_MS) < 8_000 } }
         // The viewer picks it again: the question comes, then Resume continues where it was left.
         mute()
         app.open(files.clipA)
