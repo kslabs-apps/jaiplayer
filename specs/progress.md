@@ -7,6 +7,7 @@ tags: [plan, progress, checkpoint]
 
 # Progress
 
+- **1.18.0, state of 2026-12-19 07:45 (`635a2d8`, nothing pushed):** with the fixes JP-044 to JP-046 the self-test passes 5 of 5 on the Mac and 20 of 20 on the Windows test computer (as new program files in an unpacked DEV image, not as an installed MSI). Phone and Google TV passed on emulators only, before JP-046, which changes the desktop engine alone. **Open:** the real phone and TV, the installers, the pin on ks-utility's tag.
 - **Shared updater (2026-12-19, branch `feat/d67-shared-updater`, `d72ffeb`, for 1.18.0, nothing pushed):** the app's own updater is gone; it uses ks-utility's (D67, [app updates](app-updates.md)). Checked: all tests with strict dependency verification, the release APKs, the macOS DEV app, and install, English and Hindi crawl and language switch on the phone and Google TV emulators (0 failed). **Open:** the pin is an untagged ks-utility commit (`v0.33.0` needs the owner's yes), the real phone, TV, Mac and Windows, and one update installed inside the app.
 
 Updated 2026-12-16. JaiPlayer is the suite's active app ([KS-Suite progress](https://github.com/kumasumit/ks-suite/blob/main/specs/progress.md)).
