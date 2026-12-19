@@ -46,6 +46,10 @@ for dev in "$TV" "$PHONE"; do
   for perm in READ_MEDIA_AUDIO READ_MEDIA_VIDEO; do adb -s "$dev" shell pm grant com.ks.jaiplayer.dev "android.permission.$perm" 2>/dev/null || true; done
 done
 
+# A 1-minute colour-bar clip with sound, made here; it goes to aiDevTest only.
+clip="$out_root/jp-test-clip.mp4"
+ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=60:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=60 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$clip" || exit 1
+
 # Sets w and focus of the guard that calls it. While an app starts no window has the focus ("null", seen on the real TV
 # after a cold start, 2026-12-19): wait up to 10 s for one. Nothing is sent meanwhile.
 read_focus() {
@@ -57,10 +61,7 @@ read_focus() {
 }
 
 if [ -n "$TV" ]; then
-  # A 1-minute colour-bar clip with sound, made here, pushed to aiDevTest only.
-  clip="$out_root/jp-test-clip.mp4"
-  ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=60:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=60 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$clip" 2>/dev/null \
-    && adb -s "$TV" shell mkdir -p /sdcard/Movies/aiDevTest && adb -s "$TV" push -q "$clip" /sdcard/Movies/aiDevTest/
+  check "tv-plays" env ADB_SERIAL="$TV" OUT="$out_root/tv-plays-shots" "$root/scripts/plays.sh" "$clip"   # also puts the clip where the crawl opens it
   tv_pass() { # tv_pass LANG OUTDIR: one D-pad crawl pass (Home, Settings, Check for updates twice, Open file with the clip, the player)
     ( export ADB_SERIAL="$TV" LANG_CODE="$1" OUT="$out_root/tv-$1"; source "$root/scripts/jaiplayer-tv-crawl.sh"; crawl_start; crawl_pass; crawl_end )
   }
@@ -109,6 +110,7 @@ if [ -n "$PHONE" ]; then
       tap "Close" || tap "बंद करें"
       return $picked )
   }
+  check "phone-plays" env ADB_SERIAL="$PHONE" OUT="$out_root/phone-plays-shots" "$root/scripts/plays.sh" "$clip"
   check "phone-english-crawl" phone_pass en
   check "phone-language-hindi" phone_language hindi; check "phone-hindi-crawl" phone_pass hi
   check "phone-language-system" phone_language system

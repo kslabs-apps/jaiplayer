@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.storage.StorageManager
 import android.provider.MediaStore
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.jaiplayer.player.naturalNameOrder
@@ -59,6 +60,7 @@ class AndroidMediaLibrary(
         val pathColumn = if (Build.VERSION.SDK_INT >= 29) MediaStore.MediaColumns.RELATIVE_PATH else MediaStore.MediaColumns.DATA
         val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, pathColumn)
         val out = mutableListOf<Entry>()
+        val storage = storageName(volume)
         runCatching {
             context.contentResolver.query(collection, columns, null, null, null)?.use { c ->
                 val id = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
@@ -69,14 +71,21 @@ class AndroidMediaLibrary(
                     val raw = c.getString(path).orEmpty()
                     // RELATIVE_PATH is "Movies/Show/Season 1/"; DATA is the whole file path.
                     val dir = (if (Build.VERSION.SDK_INT >= 29) raw else raw.substringBeforeLast('/', "")).trimEnd('/')
-                    val folderName = dir.substringAfterLast('/').ifEmpty { volume }
+                    val folderName = dir.substringAfterLast('/').ifEmpty { storage }
                     val parent = dir.substringBeforeLast('/', "")
-                    val where = if (volume == MediaStore.VOLUME_EXTERNAL_PRIMARY || volume == "external") parent else listOf(volume, parent).filter { it.isNotEmpty() }.joinToString("/")
+                    val where = if (volume == MediaStore.VOLUME_EXTERNAL_PRIMARY || volume == "external") parent else listOf(storage, parent).filter { it.isNotEmpty() }.joinToString("/")
                     val uri = ContentUris.withAppendedId(collection, c.getLong(id))
                     out += Entry(MediaRef(uri.toString(), title), MediaFolder("$volume:$dir", folderName, where, 0))
                 }
             }
         }
         return out
+    }
+
+    /** What the device calls this storage. MediaStore's own name ("external_primary", "1a2b-3c4d") says nothing to a person (JP-047). */
+    private fun storageName(volume: String): String {
+        val primary = volume == "external" || Build.VERSION.SDK_INT >= 29 && volume == MediaStore.VOLUME_EXTERNAL_PRIMARY
+        val all = context.getSystemService(StorageManager::class.java)?.storageVolumes.orEmpty()
+        return all.firstOrNull { if (primary) it.isPrimary else it.uuid.equals(volume, ignoreCase = true) }?.getDescription(context)?.ifEmpty { null } ?: volume
     }
 }
