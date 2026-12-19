@@ -7,6 +7,8 @@ tags: [plan, progress, checkpoint]
 
 # Progress
 
+- **Shared updater (2026-12-19, branch `feat/d67-shared-updater`, `d72ffeb`, for 1.18.0, nothing pushed):** the app's own updater is gone; it uses ks-utility's (D67, [app updates](app-updates.md)). Checked: all tests with strict dependency verification, the release APKs, the macOS DEV app, and install, English and Hindi crawl and language switch on the phone and Google TV emulators (0 failed). **Open:** the pin is an untagged ks-utility commit (`v0.33.0` needs the owner's yes), the real phone, TV, Mac and Windows, and one update installed inside the app.
+
 Updated 2026-12-16. JaiPlayer is the suite's active app ([KS-Suite progress](https://github.com/kumasumit/ks-suite/blob/main/specs/progress.md)).
 
 - **Next step (2026-12-16, branch `dev`, nothing pushed):** open the pull request into `main`; CI then runs Linux and Windows for the first time in this form. After the merge, start one DEV build (`gh workflow run release.yml --ref main -f version=1.17.0 -f platform=all`): it is the first run of the self-test on Windows and on Google TV, and of the workflows at `@release`. The DEV build also is the first chance to see the upgrade from KS JaiPlayer DEV to JaiPlayer DEV on Windows ([Names](names.md)).
