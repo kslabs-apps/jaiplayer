@@ -6,9 +6,11 @@
 # The clip goes to Movies/aiDevTest only. The device has to be unlocked. Keys go to the DEV app only, and only while it is in front.
 set -u
 clip="${1:?usage: plays.sh <clip>}"; PKG=com.ks.jaiplayer.dev; name="$(basename "$clip")"
-A() { adb -s "${ADB_SERIAL:?ADB_SERIAL is not set}" "$@"; }
+export PKG ADB_SERIAL="${ADB_SERIAL:?ADB_SERIAL is not set}" OUT="${OUT:?OUT is not set}"
+# shellcheck disable=SC1090
+source "${CRAWL_LIB:?CRAWL_LIB is not set: start this through scripts/device-checks.sh}"   # A: stops when somebody uses the device
 stop() { echo "FAIL: $*"; A shell am force-stop "$PKG"; exit 1; }
-mkdir -p "${OUT:?OUT is not set}"
+crawl_start
 A shell mkdir -p /sdcard/Movies/aiDevTest && A push -q "$clip" /sdcard/Movies/aiDevTest/ || stop "the clip could not be copied"
 # Some devices leave a copied file "pending", which hides it from every app, until it is scanned.
 A shell content call --uri content://media --method scan_file --arg "/storage/emulated/0/Movies/aiDevTest/$name" >/dev/null 2>&1
