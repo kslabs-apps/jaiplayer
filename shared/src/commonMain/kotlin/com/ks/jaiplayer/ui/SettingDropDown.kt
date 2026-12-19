@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +43,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.ks.jaiplayer.resources.Res
 import com.ks.jaiplayer.resources.settings_off
@@ -99,11 +100,11 @@ fun <T> SettingDropDown(
     descriptionIsProblem: Boolean = false,
     enabled: Boolean = true,
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        val stacked = maxWidth < STACK_BELOW
-        val fieldWidth = (maxWidth * 0.5f).coerceIn(FIELD_MIN, FIELD_MAX)
-        val text: @Composable (Modifier) -> Unit = { m ->
-            Column(m) {
+    // The field stays the same one at every width (JP-044): made anew while the window is laid out, its open
+    // list would be closed at a moment when Compose cannot bear it, and the window would stand still.
+    Layout(
+        content = {
+            Column {
                 Text(label, style = MaterialTheme.typography.bodyLarge)
                 if (description != null) Text(
                     description,
@@ -111,17 +112,26 @@ fun <T> SettingDropDown(
                     color = if (descriptionIsProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        if (stacked) {
-            Column(Modifier.fillMaxWidth()) {
-                text(Modifier.fillMaxWidth())
-                Spacer(Modifier.height(6.dp))
-                DropDownField(id, options, selected, onSelect, Modifier.fillMaxWidth(), enabled, label)
+            DropDownField(id, options, selected, onSelect, Modifier, enabled, label)
+        },
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+    ) { (text, field), constraints ->
+        val width = constraints.maxWidth
+        if (width < STACK_BELOW.roundToPx()) {
+            val above = text.measure(Constraints.fixedWidth(width))
+            val below = field.measure(Constraints.fixedWidth(width))
+            val top = above.height + 6.dp.roundToPx()
+            layout(width, top + below.height) {
+                above.placeRelative(0, 0)
+                below.placeRelative(0, top)
             }
         } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                text(Modifier.weight(1f).padding(end = 12.dp))
-                DropDownField(id, options, selected, onSelect, Modifier.width(fieldWidth), enabled, label)
+            val right = field.measure(Constraints.fixedWidth((width / 2).coerceIn(FIELD_MIN.roundToPx(), FIELD_MAX.roundToPx())))
+            val left = text.measure(Constraints(maxWidth = (width - right.width - 12.dp.roundToPx()).coerceAtLeast(0)))
+            val height = maxOf(left.height, right.height)
+            layout(width, height) {
+                left.placeRelative(0, (height - left.height) / 2)
+                right.placeRelative(width - right.width, (height - right.height) / 2)
             }
         }
     }
@@ -252,7 +262,7 @@ private fun Arrow(tint: Color) {
     }
 }
 
-private val STACK_BELOW = 340.dp
+internal val STACK_BELOW = 340.dp
 private val FIELD_MIN = 160.dp
 private val FIELD_MAX = 260.dp
 private val LIST_MAX = 320.dp

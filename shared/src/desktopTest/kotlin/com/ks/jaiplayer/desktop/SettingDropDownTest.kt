@@ -1,6 +1,7 @@
 package com.ks.jaiplayer.desktop
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -53,6 +54,7 @@ import com.ks.jaiplayer.ui.LocalFormFactor
 import com.ks.jaiplayer.ui.PlatformHost
 import com.ks.jaiplayer.ui.PluginInfo
 import com.ks.jaiplayer.ui.PluginManager
+import com.ks.jaiplayer.ui.STACK_BELOW
 import com.ks.jaiplayer.ui.SettingDropDown
 import com.ks.utility.appupdate.ui.UpdateTags
 import com.ks.utility.playbackengine.player.MediaRef
@@ -417,4 +419,28 @@ class SettingDropDownTest {
 
     private fun androidx.compose.ui.test.ComposeUiTest.isSelected(tag: String) =
         onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
+
+    /**
+     * issue: JP-044. The list is still on the screen when the window gets wider and the field moves beside its label. The setting used
+     * to make its field anew while it was laid out; Compose then measured the list it had just closed ("RootNodeOwner is already
+     * disposed") and the window stood still.
+     */
+    @Test fun anOpenListOutlivesANewWindowSize() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        var width by mutableStateOf(STACK_BELOW - 40.dp)
+        setContent {
+            MaterialTheme {
+                Column(Modifier.width(width)) {
+                    SettingDropDown("theme", "Theme", listOf(DropDownOption(1, "Light"), DropDownOption(2, "Dark")), 1, {})
+                }
+            }
+        }
+        onNodeWithTag("dropdown:theme").performClick()
+        onNodeWithTag("dropdown:theme:list").assertIsDisplayed()
+        val narrow = onNodeWithTag("dropdown:theme").getBoundsInRoot()
+        width = STACK_BELOW + 300.dp
+        onNodeWithTag("dropdown:theme:list").assertIsDisplayed()
+        val wide = onNodeWithTag("dropdown:theme").getBoundsInRoot()
+        assertTrue(wide.top < narrow.top && wide.left > 100.dp, "beside its label: $wide, was $narrow")
+        assertTrue(wide.right in width - 1.dp..width + 1.dp, "at the right edge: $wide")
+    }
 }
