@@ -4,9 +4,12 @@ import com.ks.jaiplayer.plugin.PrefixedSettings
 import com.ks.jaiplayer.plugins.resume.ResumePositions
 import com.ks.utility.selftest.SelfTestSandbox
 import java.io.File
+import java.nio.file.AccessDeniedException
+import java.nio.file.NoSuchFileException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -50,5 +53,16 @@ class SelfTestFilesTest {
             assertFalse(File(file.parentFile, "s.properties.tmp").exists(), "no temporary file is left")
             assertNotNull(FileSettingsStore(file).getString("हिन्दी"))
         }
+    }
+
+    @Test // issue: JP-045
+    fun aFileThatIsRefusedForAMomentIsReplacedAndOneThatStaysRefusedIsAnError() {
+        var tries = 0
+        whileRefused { if (++tries < 3) throw AccessDeniedException("s.properties") }
+        assertEquals(3, tries)
+        assertFailsWith<AccessDeniedException> { whileRefused(limitMs = 50) { throw AccessDeniedException("s.properties") } }
+        var others = 0
+        assertFailsWith<NoSuchFileException> { whileRefused { others++; throw NoSuchFileException("s.properties") } }
+        assertEquals(1, others, "only a refusal is tried again")
     }
 }

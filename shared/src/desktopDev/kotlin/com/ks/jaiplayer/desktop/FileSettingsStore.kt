@@ -2,6 +2,7 @@ package com.ks.jaiplayer.desktop
 
 import com.ks.jaiplayer.settings.SettingsStore
 import java.io.File
+import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Properties
@@ -25,6 +26,24 @@ internal class FileSettingsStore(private val file: File) : SettingsStore {
         if (value == null) values.remove(key) else values.setProperty(key, value)
         val temporary = File(file.parentFile, file.name + ".tmp")
         temporary.writer(Charsets.UTF_8).use { values.store(it, null) }
-        Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        whileRefused {
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        }
+    }
+}
+
+/**
+ * Windows refuses to replace a file that another program has open, and a virus scanner opens each new file for a moment:
+ * [replace] is tried again for up to [limitMs], then its refusal is the caller's.
+ */
+internal fun whileRefused(limitMs: Long = 2_000, replace: () -> Unit) {
+    val end = System.nanoTime() + limitMs * 1_000_000
+    while (true) {
+        try {
+            return replace()
+        } catch (refused: AccessDeniedException) {
+            if (System.nanoTime() >= end) throw refused
+            Thread.sleep(20)
+        }
     }
 }
