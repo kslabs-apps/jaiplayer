@@ -40,7 +40,14 @@ val dev = providers.gradleProperty("ksVariant").orNull == "dev"
 
 compose.desktop {
     application {
-        jvmArgs += listOf("-Djaiplayer.version=${rootProject.extra["appVersionName.windows"]}")
+        jvmArgs += listOf(
+            "-Djaiplayer.version=${rootProject.extra["appVersionName.windows"]}",
+            "-XX:+UseG1GC",
+            "-Xms64m",
+            "-Xmx512m",
+            "-XX:MinHeapFreeRatio=20",
+            "-XX:MaxHeapFreeRatio=40",
+        )
         if (dev) jvmArgs += listOf("-Djaiplayer.variant=dev")
         mainClass = "com.ks.jaiplayer.windows.MainKt"
         nativeDistributions {
@@ -48,7 +55,7 @@ compose.desktop {
             packageName = if (dev) "JaiPlayer DEV" else "JaiPlayer"
             packageVersion = installerVersion
             description = "JaiPlayer, a media player"
-            vendor = "KS-Suite"
+            vendor = "KS Labs"
             appResourcesRootDir.set(layout.buildDirectory.dir("vlc-resources"))
             // jdk.accessibility lets Narrator and NVDA read the app (Java Access Bridge).
             modules("java.prefs", "java.desktop", "jdk.unsupported", "jdk.accessibility", "jdk.crypto.ec")

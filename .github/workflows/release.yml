@@ -42,7 +42,7 @@ jobs:
   release:
     # @release is always ks-utility's newest release. @main or a full commit only on a temporary
     # pilot branch (ks-suite-check refuses both in a tag release).
-    uses: kslabs-apps/ks-utility/.github/workflows/kotlin-app-release.yml@release
+    uses: kslabs-apps/ks-core/.github/workflows/kotlin-app-release.yml@release
     permissions:
       contents: write
       id-token: write

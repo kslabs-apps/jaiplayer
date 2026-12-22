@@ -59,13 +59,20 @@ compose.desktop {
         jvmArgs += listOf("-Dapple.awt.application.appearance=NSAppearanceNameDarkAqua")
         // Trackpad pinch (MacIntegration.pinch) uses the JDK's macOS gesture classes.
         jvmArgs += listOf("--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED")
+        jvmArgs += listOf(
+            "-XX:+UseG1GC",
+            "-Xms64m",
+            "-Xmx512m",
+            "-XX:MinHeapFreeRatio=20",
+            "-XX:MaxHeapFreeRatio=40",
+        )
         if (dev) jvmArgs += listOf("-Djaiplayer.variant=dev")
         nativeDistributions {
             targetFormats(TargetFormat.Dmg)
             packageName = appName
             packageVersion = installerVersion
             description = "JaiPlayer, a media player"
-            vendor = "KS-Suite"
+            vendor = "KS Labs"
             appResourcesRootDir.set(layout.buildDirectory.dir("vlc-resources"))
             modules("java.prefs", "java.desktop", "jdk.unsupported", "jdk.crypto.ec")
             macOS {
