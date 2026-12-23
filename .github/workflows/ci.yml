@@ -49,7 +49,7 @@ jobs:
         run: ./gradlew --no-daemon :shared:desktopTest :shared:check
 
   windows:
-    runs-on: ${{ (vars.KS_RELEASE_RUNNERS == 'self-hosted' && github.actor == 'kumasumit' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","Windows","X64"]') || 'windows-2025' }}
+    runs-on: windows-2025
     timeout-minutes: 45
     defaults:
       run:
@@ -74,7 +74,7 @@ jobs:
 
   macos:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ (vars.KS_RELEASE_RUNNERS == 'self-hosted' && github.actor == 'kumasumit' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","macOS","ARM64"]') || 'macos-15' }}
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
