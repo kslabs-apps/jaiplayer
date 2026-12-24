@@ -50,3 +50,6 @@ okf_version: "0.2"
 * [Built-in self-test](self-test.md) - How a DEV build of JaiPlayer tests itself (KS_SELFTEST=1 on desktop, an androidTest suite on the phone and Google TV), what it covers, and why a production build holds none of it.
 * [DEV builds side by side](dev-variant.md) - How a DEV build of JaiPlayer (-PksVariant=dev) installs next to the production app on every platform without touching it.
 * [Names](names.md) - The app is called JaiPlayer since 2026-12-16; what people see has the new name, and everything an installed copy is found by keeps the first one, KS JaiPlayer.
+* [Log](log.md) - Dated log of changes to JaiPlayer specifications.
+* [Progress archive](archive/progress-archive.md) - Earlier checkpoints archived out of `progress.md`.
+* [Log archive](archive/log-archive.md) - Earlier specification log entries archived out of `log.md`.
