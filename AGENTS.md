@@ -27,7 +27,7 @@ Diagnostic flags: `JAIPLAYER_PERF=1`, `JAIPLAYER_VLC_PATH`, `JAIPLAYER_VLC_LOG`,
 
 ## Rules Broken Most Often
 
-1. **Author & zero AI attribution (D60):** Commit as `Kumar Sumit <coding.kumarsumit@gmail.com>` with no `Co-authored-by` or AI attribution lines.
+1. **Author & zero AI attribution (D60):** Commit with the git name that is already set, with no Co-authored-by or AI attribution lines.
 2. **Never call platform code from `commonMain`:** Keep ExoPlayer/libVLC behind `PlayerEngine` and `expect`/`actual` `VideoSurface`. `ks-utility` is JVM-only (`jvmSharedMain`, `androidMain`, `desktopMain`).
 3. **Never edit `ks-utility/` here:** Submodule pinned by tag (auto-bumped by `ks-utility-bump.yml`). Shared workflows stay at `@release`.
 4. **Bundled LGPL libVLC only:** Never look for an installed VLC; never crash if loading fails. On macOS, files with subtitles decode in software (VideoToolbox cannot blend callback subtitles).
