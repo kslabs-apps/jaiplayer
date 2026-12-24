@@ -32,4 +32,4 @@ Diagnostic flags: `JAIPLAYER_PERF=1`, `JAIPLAYER_VLC_PATH`, `JAIPLAYER_VLC_LOG`,
 3. **Never edit `ks-utility/` here:** Submodule pinned by tag (auto-bumped by `ks-utility-bump.yml`). Shared workflows stay at `@release`.
 4. **Bundled LGPL libVLC only:** Never look for an installed VLC; never crash if loading fails. On macOS, files with subtitles decode in software (VideoToolbox cannot blend callback subtitles).
 5. **Separate phone/TV apps & `ACTION_VIEW`:** TV `versionCode` adds `1_000_000_000`; TV must be D-pad navigable matching desktop shortcuts. Keep `ACTION_VIEW` working for `content`/`file`/`http`/`https` without extra headers.
-6. **Testing & round limit (D80):** Every bug gets a small, fast test with its fix. A test round, and the whole suite, takes 20 minutes at most.
+6. **Testing & round limit (D80):** Every bug found in real use or testing gets a small, fast test that shows it, then the fix. The test stays in the suite for good. If it can't be automated, add a short check to the device round. A test round, and the whole suite, takes 20 minutes at most.
