@@ -6,6 +6,8 @@ name: CI
 #   windows  shared tests, Windows compile
 #   macos    manual run only (a push or pull request never waits for a macOS runner): shared tests,
 #            macOS compile
+#   ci-pass  runs last and succeeds only when linux and windows succeeded (and macos in a manual run):
+#            the one check that main can require
 # Installers, APKs and the built-in self-tests belong to release.yml (its DEV build). A DEV build leaves
 # out the tests that passed here for the same commit (release.yml: ci-workflow, ci-tested).
 # Runner images are named versions and actions are pinned to a full commit SHA.
@@ -93,3 +95,23 @@ jobs:
           node-version: "24"
       - name: Shared tests, macOS compile
         run: ./gradlew --no-daemon :shared:desktopTest :desktop:mac:compileKotlin
+
+  # Runs last and always: a skipped ci-pass would count as passed at GitHub.
+  ci-pass:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: always()
+    needs: [linux, windows, macos]
+    steps:
+      - name: Every other job succeeded
+        env:
+          LINUX: ${{ needs.linux.result }}
+          WINDOWS: ${{ needs.windows.result }}
+          MACOS: ${{ needs.macos.result }}
+          MACOS_WANTED: ${{ github.event_name == 'workflow_dispatch' && 'success' || 'skipped' }}
+        run: |
+          # ci-pass script: begin
+          echo "linux: $LINUX, windows: $WINDOWS, macos: $MACOS"
+          [ "$LINUX" = success ] && [ "$WINDOWS" = success ] && [ "$MACOS" = "$MACOS_WANTED" ] ||
+            { echo "::error::a job of this run did not succeed"; exit 1; }
+          # ci-pass script: end
