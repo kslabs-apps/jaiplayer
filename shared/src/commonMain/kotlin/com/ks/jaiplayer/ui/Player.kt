@@ -13,7 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import com.ks.jaiplayer.resources.Res
 import com.ks.jaiplayer.resources.menu_keep_on_top
-import com.ks.jaiplayer.resources.player_snapshot_failed
+import com.ks.jaiplayer.resources.player_snapshot_failed_folder
+import com.ks.jaiplayer.resources.player_snapshot_failed_generic
+import com.ks.jaiplayer.resources.player_snapshot_failed_not_playing
 import com.ks.jaiplayer.resources.player_snapshot_saved
 import com.ks.jaiplayer.resources.settings_off
 import com.ks.jaiplayer.resources.settings_on
@@ -114,7 +116,11 @@ fun Player(app: JaiPlayerState) {
             val text = if (notice.saved) {
                 stringResource(Res.string.player_snapshot_saved, notice.detail)
             } else {
-                stringResource(Res.string.player_snapshot_failed, notice.detail)
+                when (notice.detail) {
+                    SnapshotFailure.Folder.name -> stringResource(Res.string.player_snapshot_failed_folder)
+                    SnapshotFailure.NotPlaying.name -> stringResource(Res.string.player_snapshot_failed_not_playing)
+                    else -> stringResource(Res.string.player_snapshot_failed_generic)
+                }
             }
             Surface(
                 Modifier.align(Alignment.TopCenter).padding(top = (host.titleBarInsetDp + 52).dp),

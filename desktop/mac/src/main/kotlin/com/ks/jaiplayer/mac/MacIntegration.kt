@@ -1,5 +1,6 @@
 package com.ks.jaiplayer.mac
 
+import com.ks.jaiplayer.desktop.AspectRatioDispatcher
 import com.ks.jaiplayer.desktop.DesktopIntegration
 import com.ks.jaiplayer.desktop.NowPlaying
 import com.ks.jaiplayer.player.PlayerAction
@@ -24,7 +25,13 @@ class MacIntegration : DesktopIntegration {
     private var perform: (PlayerAction) -> Unit = {}
     private val objc by lazy { runCatching { ObjC() }.getOrNull() }
     private var lastInfo: NowPlaying? = null
-    @Volatile private var lastAspectRatio: Double? = null
+    private val aspectDispatcher by lazy {
+        AspectRatioDispatcher(
+            enqueue = { work -> objc?.runOnMainThread(work) ?: work() },
+            apply = { ratio -> objc?.setContentAspectRatio(activeWindowTitle, ratio) == true },
+        )
+    }
+    @Volatile private var activeWindowTitle: String? = null
 
     override fun start(window: java.awt.Window, labels: com.ks.jaiplayer.desktop.IntegrationLabels, perform: (PlayerAction) -> Unit) {
         this.perform = perform
@@ -117,19 +124,14 @@ class MacIntegration : DesktopIntegration {
     }
 
     override fun setContentAspectRatio(window: java.awt.Window, ratio: Double?, extraTopDp: Int) {
-        val target = ratio?.takeIf { it.isFinite() && it > 0.0 }
-        if (target == lastAspectRatio) return
-        val title = (window as? java.awt.Frame)?.title
-        runCatching {
-            objc?.setContentAspectRatioOnMain(window.name, title, target) { ok ->
-                if (ok) lastAspectRatio = target
-            }
-        }
+        activeWindowTitle = (window as? java.awt.Frame)?.title
+        if (objc == null) return
+        aspectDispatcher.request(ratio)
     }
 
     override fun stop() {
         keepAwake(false)
-        lastAspectRatio = null
+        aspectDispatcher.reset()
         runCatching { objc?.setNowPlaying(null) }
     }
 
@@ -199,44 +201,48 @@ private class ObjC {
     private val libSystem = NativeLibrary.getInstance("System")
     private val dispatchMainQueue = libSystem.getGlobalVariableAddress("_dispatch_main_q")
     private val dispatchAsyncF = libSystem.getFunction("dispatch_async_f")
-    private val pendingMainCallbacks = java.util.Collections.synchronizedSet(mutableSetOf<DispatchWork>())
+    private val mainQueueLock = Any()
+    private val mainQueueWork = ArrayDeque<() -> Unit>()
+    private var drainScheduled = false
 
     private fun interface DispatchWork : Callback {
         fun invoke(context: Pointer?)
     }
 
-    private fun runOnMainThread(block: () -> Unit) {
+    // One fixed callback retained for the lifetime of the process (never freed while executing).
+    private val drainCallback = DispatchWork { _ ->
+        while (true) {
+            val next = synchronized(mainQueueLock) {
+                if (mainQueueWork.isEmpty()) {
+                    drainScheduled = false
+                    return@DispatchWork
+                }
+                mainQueueWork.removeFirst()
+            }
+            runCatching { next() }
+        }
+    }
+
+    fun runOnMainThread(block: () -> Unit) {
         val nsThread = cls("NSThread")
         val isMain = nsThread != null && sendLong(nsThread, "isMainThread") != 0L
         if (isMain) {
             block()
             return
         }
-        lateinit var work: DispatchWork
-        work = DispatchWork { _ ->
-            try {
-                block()
-            } finally {
-                pendingMainCallbacks.remove(work)
-            }
+        val shouldSchedule: Boolean
+        synchronized(mainQueueLock) {
+            mainQueueWork.addLast(block)
+            shouldSchedule = !drainScheduled
+            if (shouldSchedule) drainScheduled = true
         }
-        pendingMainCallbacks.add(work)
-        dispatchAsyncF.invokeVoid(arrayOf(dispatchMainQueue, Pointer.NULL, work))
-    }
-
-    /**
-     * Sets (or clears, for null) NSWindow.contentAspectRatio on the AppKit main thread.
-     * Calls [onDone] with true only after AppKit accepts the call on the matching window.
-     */
-    fun setContentAspectRatioOnMain(@Suppress("UNUSED_PARAMETER") name: String?, title: String?, ratio: Double?, onDone: (Boolean) -> Unit) {
-        runOnMainThread {
-            val ok = runCatching { setContentAspectRatio(name, title, ratio) }.getOrDefault(false)
-            onDone(ok)
+        if (shouldSchedule) {
+            dispatchAsyncF.invokeVoid(arrayOf(dispatchMainQueue, Pointer.NULL, drainCallback))
         }
     }
 
     /** Sets (or clears, for null) NSWindow.contentAspectRatio on the app's matching window (smooth native drag lock). */
-    private fun setContentAspectRatio(@Suppress("UNUSED_PARAMETER") name: String?, title: String?, ratio: Double?): Boolean {
+    fun setContentAspectRatio(title: String?, ratio: Double?): Boolean {
         val app = send(cls("NSApplication"), "sharedApplication") ?: return false
         val windows = send(app, "windows") ?: return false
         val count = sendLong(windows, "count").toInt()

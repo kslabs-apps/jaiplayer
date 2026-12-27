@@ -712,6 +712,16 @@ private fun FolderScanningBanner(onCancel: () -> Unit, modifier: Modifier = Modi
     }
 }
 
+/** Maps raw engine snapshot failure messages to plain user-facing categories (technical text stays in logs). */
+internal fun classifySnapshotFailure(technical: String): com.ks.jaiplayer.ui.SnapshotFailure {
+    val msg = technical.lowercase()
+    return when {
+        "folder" in msg || "permission" in msg || "space" in msg || "directory" in msg -> com.ks.jaiplayer.ui.SnapshotFailure.Folder
+        "not ready" in msg || "unavailable" in msg -> com.ks.jaiplayer.ui.SnapshotFailure.NotPlaying
+        else -> com.ks.jaiplayer.ui.SnapshotFailure.Generic
+    }
+}
+
 /** File dialogs and file checks for macOS and Windows. */
 private class DesktopHost(
     private val nativeFolderDialog: Boolean,
@@ -777,12 +787,21 @@ private class DesktopHost(
         appScope.launch(Dispatchers.IO) {
             val file = runCatching { SnapshotPaths.nextSnapshotFile(createDir = true) }
                 .getOrElse { err ->
-                    kotlinx.coroutines.withContext(Dispatchers.Main) { onResult(false, err.message ?: "Pictures folder unavailable") }
+                    System.err.println("JaiPlayer: snapshot folder unavailable: ${err.message}")
+                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        onResult(false, com.ks.jaiplayer.ui.SnapshotFailure.Folder.name)
+                    }
                     return@launch
                 }
             val saved = engine.takeSnapshot(file.absolutePath)
-            val detail = if (saved) file.name else (engine.lastSnapshotError() ?: "Could not write snapshot file")
-            kotlinx.coroutines.withContext(Dispatchers.Main) { onResult(saved, detail) }
+            if (saved) {
+                kotlinx.coroutines.withContext(Dispatchers.Main) { onResult(true, file.name) }
+            } else {
+                val tech = engine.lastSnapshotError() ?: "unknown error"
+                System.err.println("JaiPlayer: snapshot failed: $tech")
+                val category = classifySnapshotFailure(tech)
+                kotlinx.coroutines.withContext(Dispatchers.Main) { onResult(false, category.name) }
+            }
         }
     }
 

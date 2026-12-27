@@ -85,12 +85,16 @@ interface PlatformHost {
 
     /**
      * Saves the current video frame to local disk (J4 / C4); calls [onResult] on the UI thread with
-     * `saved = true` and the saved file name ONLY once verified on disk, or `saved = false` and a reason.
+     * `saved = true` and the saved file name ONLY once verified on disk, or `saved = false` and a
+     * plain-language [SnapshotFailure] key (raw engine errors stay in the log).
      */
     fun saveSnapshot(engine: PlayerEngine, onResult: (saved: Boolean, detail: String) -> Unit) {
-        onResult(false, "Snapshots are not supported on this device")
+        onResult(false, SnapshotFailure.NotPlaying.name)
     }
 }
+
+/** User-facing plain categories for snapshot failures (mapped to EN/HI sentences in `Player.kt`). */
+enum class SnapshotFailure { Folder, NotPlaying, Generic }
 
 /** Desktop "Keep window on top" toggle (J5 / C5), surfaced in View menu and More. */
 interface KeepOnTopControl {

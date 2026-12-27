@@ -313,3 +313,53 @@ internal class FitWindowSetting(private val store: SettingsStore) {
         const val KEY = "window.fitToVideo"
     }
 }
+
+/**
+ * Coordinates macOS `NSWindow.setContentAspectRatio:` requests across threads (Page 53 review points 1 & 2):
+ * - keeps [askedRatio] (updated immediately under lock) separate from [appliedRatio] (updated after main thread runs);
+ * - ignores stale queued requests so open-film → immediate-Home can never overwrite Home with the film's shape;
+ * - clears [askedRatio] on failure so retrying the same ratio is never suppressed.
+ */
+class AspectRatioDispatcher(
+    private val enqueue: (() -> Unit) -> Unit,
+    private val apply: (Double?) -> Boolean,
+) {
+    private val lock = Any()
+    private var hasAsked = false
+    private var askedRatio: Double? = null
+    private var appliedRatio: Double? = null
+    private var generation = 0L
+
+    fun request(ratio: Double?) {
+        val target = ratio?.takeIf { it.isFinite() && it > 0.0 }
+        val myGen: Long
+        synchronized(lock) {
+            if (hasAsked && target == askedRatio) return
+            hasAsked = true
+            askedRatio = target
+            myGen = ++generation
+        }
+        enqueue {
+            val shouldRun = synchronized(lock) { myGen == generation }
+            if (!shouldRun) return@enqueue
+            val ok = runCatching { apply(target) }.getOrDefault(false)
+            synchronized(lock) {
+                if (ok) {
+                    appliedRatio = target
+                } else if (myGen == generation) {
+                    hasAsked = false
+                    askedRatio = appliedRatio
+                }
+            }
+        }
+    }
+
+    fun reset() {
+        synchronized(lock) {
+            generation++
+            hasAsked = false
+            askedRatio = null
+            appliedRatio = null
+        }
+    }
+}
