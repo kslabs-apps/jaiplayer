@@ -83,15 +83,23 @@ class MacIntegration : DesktopIntegration {
         refreshDock(null)
     }
 
+    private data class DockState(val playing: Boolean, val hasNext: Boolean, val hasPrevious: Boolean)
+
     private var dockLabels: Pair<String, String>? = null
+    private var lastDockState: DockState? = null
+    private var dockInitialized = false
 
     private fun refreshDock(info: NowPlaying?) {
         val (playItem, nextItem, previousItem) = dockItems ?: return
         val (play, pause) = dockLabels ?: return
-        playItem.label = if (info?.playing == true) pause else play
-        playItem.isEnabled = info != null
-        nextItem.isEnabled = info?.hasNext == true
-        previousItem.isEnabled = info?.hasPrevious == true
+        val state = info?.let { DockState(it.playing, it.hasNext, it.hasPrevious) }
+        if (dockInitialized && state == lastDockState) return
+        dockInitialized = true
+        lastDockState = state
+        playItem.label = if (state?.playing == true) pause else play
+        playItem.isEnabled = state != null
+        nextItem.isEnabled = state?.hasNext == true
+        previousItem.isEnabled = state?.hasPrevious == true
     }
 
     override fun update(nowPlaying: NowPlaying?, hasVideo: Boolean) {

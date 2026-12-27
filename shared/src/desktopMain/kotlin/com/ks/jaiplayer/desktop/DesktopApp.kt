@@ -25,6 +25,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.ks.utility.playbackengine.player.MediaRef
+import com.ks.utility.playbackengine.player.PlaybackState
 import com.ks.jaiplayer.player.PlayerAction
 import com.ks.jaiplayer.resources.Res
 import com.ks.jaiplayer.resources.app_name
@@ -57,9 +58,11 @@ import com.ks.jaiplayer.ui.Screen
 import com.ks.utility.playbackengine.vlc.VlcLocation
 import com.ks.utility.playbackengine.vlc.VlcPlayerEngine
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -317,22 +320,20 @@ fun runDesktopApp(config: DesktopConfig) {
             ProvideLanguage(app.language) {
                 val appName = stringResource(Res.string.app_name) + if (DesktopVariant.isDev) " DEV" else ""
                 window.title = app.playlist?.current?.title?.takeIf { app.screen == Screen.Player } ?: appName
-                val menus = appMenus(app, config, quit, window)
-                menusNow[0] = menus
-                if (!config.ownMenuBar) NativeMenuBar(menus)
+                if (!config.ownMenuBar) DesktopNativeMenuBar(app, config, quit, window) { menusNow[0] = it }
                 androidx.compose.foundation.layout.Column {
                     // Windows: the bar is drawn by the app, so it follows the language and theme at once.
-                    if (config.ownMenuBar && !app.fullScreen) AppMenuBar(menus, menuBarPalette(darkScreen))
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
-                    JaiPlayerApp(app)
-                    // The transparent title bar's strip still moves the window (the traffic lights
-                    // are drawn by macOS above it).
-                    if (config.transparentTitleBar) {
-                        WindowDraggableArea(
-                            androidx.compose.ui.Modifier.fillMaxWidth().height(MAC_TITLE_BAR_DP.dp),
-                        ) {}
+                    if (config.ownMenuBar) DesktopOwnMenuBar(app, config, darkScreen, quit, window) { menusNow[0] = it }
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                        JaiPlayerApp(app)
+                        // The transparent title bar's strip still moves the window (the traffic lights
+                        // are drawn by macOS above it).
+                        if (config.transparentTitleBar) {
+                            WindowDraggableArea(
+                                androidx.compose.ui.Modifier.fillMaxWidth().height(MAC_TITLE_BAR_DP.dp),
+                            ) {}
+                        }
                     }
-                }
                 }
             }
         }
@@ -345,13 +346,47 @@ fun runDesktopApp(config: DesktopConfig) {
     }
 }
 
+/** Playback state with the fast-moving position cleared, so desktop menus never rebuild on position ticks. */
+internal fun menuPlaybackFlow(state: Flow<PlaybackState>): Flow<PlaybackState> =
+    state.map { it.copy(positionMs = 0L) }.distinctUntilChanged()
+
+/** Keeps the macOS system menu bar in its own restart scope so playback changes never recompose the window content. */
+@Composable
+private fun FrameWindowScope.DesktopNativeMenuBar(
+    app: JaiPlayerState,
+    config: DesktopConfig,
+    quit: () -> Unit,
+    window: Frame,
+    onMenus: (List<TopMenu>) -> Unit,
+) {
+    val menus = appMenus(app, config, quit, window)
+    onMenus(menus)
+    NativeMenuBar(menus)
+}
+
+/** Keeps the Windows app-drawn menu bar (and shortcut table) in its own restart scope. */
+@Composable
+internal fun DesktopOwnMenuBar(
+    app: JaiPlayerState,
+    config: DesktopConfig,
+    darkScreen: Boolean,
+    quit: () -> Unit,
+    window: Frame,
+    onMenus: (List<TopMenu>) -> Unit,
+) {
+    val menus = appMenus(app, config, quit, window)
+    onMenus(menus)
+    if (!app.fullScreen) AppMenuBar(menus, menuBarPalette(darkScreen))
+}
+
 /** The menus, as data: the macOS system menu bar and the Windows app-drawn bar both show these. */
 @Composable
 private fun appMenus(app: JaiPlayerState, config: DesktopConfig, quit: () -> Unit, window: Frame): List<TopMenu> {
     fun shortcut(key: Key, shift: Boolean = false) =
         if (config.useMetaShortcuts) MenuShortcut(key, meta = true, shift = shift) else MenuShortcut(key, ctrl = true, shift = shift)
     val inPlayer = app.screen == Screen.Player
-    val playback by app.engine.state.collectAsState()
+    val playback by remember(app.engine) { menuPlaybackFlow(app.engine.state) }
+        .collectAsState(initial = app.engine.state.value.copy(positionMs = 0L))
     val screenState = PluginScreenState(inPlayer, playback)
     val list = app.playlist
 

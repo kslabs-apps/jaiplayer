@@ -30,6 +30,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,7 +54,9 @@ import org.jetbrains.compose.resources.stringResource
 fun HomeScreen(app: JaiPlayerState) {
     val m = LocalMetrics.current
     val form = LocalFormFactor.current
-    val engineState by app.engine.state.collectAsState()
+    val engineMissing by remember(app.engine) {
+        app.engine.state.map { it.error == PlayerError.EngineMissing }.distinctUntilChanged()
+    }.collectAsState(initial = app.engine.state.value.error == PlayerError.EngineMissing)
     val openFocus = remember { FocusRequester() }
     if (form == FormFactor.Tv) LaunchedEffect(Unit) { runCatching { openFocus.requestFocus() } }
 
@@ -81,7 +85,7 @@ fun HomeScreen(app: JaiPlayerState) {
         ) {
             Wordmark(dev = app.host.isDev)
             Spacer(Modifier.height(sectionGap))
-            if (engineState.error == PlayerError.EngineMissing) {
+            if (engineMissing) {
                 EngineMissingCard()
                 Spacer(Modifier.height(if (compactHeight) 16.dp else 24.dp))
             }
