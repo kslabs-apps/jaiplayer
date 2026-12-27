@@ -1,12 +1,30 @@
 package com.ks.jaiplayer.desktop
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.ks.jaiplayer.player.FolderEntry
+import com.ks.jaiplayer.player.FolderScan
+import com.ks.jaiplayer.player.FolderSource
+import com.ks.utility.playbackengine.desktop.fileUri
+import com.ks.utility.playbackengine.desktop.mediaRefOf
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.jaiplayer.player.audioExtensions
 import com.ks.jaiplayer.player.naturalNameOrder
+import com.ks.jaiplayer.player.scanFolder
 import com.ks.jaiplayer.settings.SettingsStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.net.URI
 import java.util.prefs.Preferences
+import kotlin.coroutines.coroutineContext
 
 /** The file types offered in the Open dialog (others can still be dropped or opened with the app). */
 val mediaExtensions = setOf(
@@ -31,6 +49,106 @@ fun collectMedia(paths: List<File>, maxDepth: Int = 4): List<File> = paths.flatM
             .toList()
     } else {
         listOf(path).filter { it.isFile }
+    }
+}
+
+/** Local filesystem tree backed by [FolderSource], reusing [scanFolder] so desktop scans stay cancellable and report unreadable folders. */
+internal class FileFolderSource : FolderSource {
+    override fun children(folderId: String): List<FolderEntry> {
+        val dir = File(folderId)
+        val listed = dir.listFiles() ?: throw IOException("Cannot read $folderId")
+        return listed.map { child ->
+            FolderEntry(
+                id = child.path,
+                name = child.name,
+                isFolder = child.isDirectory,
+                isMedia = isMediaFile(child),
+                uri = fileUri(child),
+            )
+        }
+    }
+}
+
+/**
+ * Expands [paths] (files, folders, and optionally missing paths) off the UI thread.
+ * Folders reuse [scanFolder] for natural order, hidden-file skipping, and cooperative cancellation.
+ */
+internal suspend fun expandMediaPaths(
+    paths: List<File>,
+    keepMissing: Boolean = false,
+    maxDepth: Int = 4,
+    source: FolderSource = FileFolderSource(),
+): List<MediaRef> = buildList {
+    for (path in paths) {
+        coroutineContext.ensureActive()
+        when {
+            !path.exists() -> if (keepMissing) add(mediaRefOf(path))
+            path.isDirectory -> when (val result = scanFolder(source, path.path, maxDepth)) {
+                is FolderScan.Complete -> addAll(result.items)
+                is FolderScan.Partial -> addAll(result.items)
+                FolderScan.Failed -> Unit
+            }
+            path.isFile -> add(mediaRefOf(path))
+        }
+    }
+}
+
+/**
+ * Runs desktop folder and path scans off the UI thread with latest-wins cancellation and an observable [isScanning] flag.
+ */
+internal class DesktopFolderOpener(
+    private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) {
+    var isScanning by mutableStateOf(false)
+        private set
+
+    private var job: Job? = null
+    private var latest = 0
+
+    fun openFolder(
+        folder: File,
+        source: FolderSource = FileFolderSource(),
+        maxDepth: Int = 4,
+        onResult: (String, FolderScan) -> Unit,
+    ) {
+        job?.cancel()
+        val pick = ++latest
+        isScanning = true
+        job = scope.launch {
+            try {
+                val (name, result) = withContext(io) { folder.name to scanFolder(source, folder.path, maxDepth) }
+                if (pick == latest) onResult(name, result)
+            } finally {
+                if (pick == latest) isScanning = false
+            }
+        }
+    }
+
+    fun openPaths(
+        paths: List<File>,
+        keepMissing: Boolean,
+        source: FolderSource = FileFolderSource(),
+        maxDepth: Int = 4,
+        onResult: (List<MediaRef>) -> Unit,
+    ) {
+        job?.cancel()
+        val pick = ++latest
+        isScanning = true
+        job = scope.launch {
+            try {
+                val items = withContext(io) { expandMediaPaths(paths, keepMissing, maxDepth, source) }
+                if (pick == latest) onResult(items)
+            } finally {
+                if (pick == latest) isScanning = false
+            }
+        }
+    }
+
+    fun cancel() {
+        latest++
+        job?.cancel()
+        isScanning = false
     }
 }
 

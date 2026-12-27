@@ -9,10 +9,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyShortcut
 import androidx.compose.ui.unit.DpSize
@@ -29,6 +46,8 @@ import com.ks.utility.playbackengine.player.PlaybackState
 import com.ks.jaiplayer.player.PlayerAction
 import com.ks.jaiplayer.resources.Res
 import com.ks.jaiplayer.resources.app_name
+import com.ks.jaiplayer.resources.common_cancel
+import com.ks.jaiplayer.resources.common_loading
 import com.ks.jaiplayer.resources.common_pause
 import com.ks.jaiplayer.resources.common_settings
 import com.ks.jaiplayer.resources.home_open_file
@@ -129,18 +148,23 @@ class DesktopConfig(
  * Files and web links opened from outside while the app runs (Finder "Open With", a second
  * launch, a command line). The entry point sends them here; the window opens the latest.
  */
+internal sealed interface ExternalRequest {
+    data class Files(val files: List<File>) : ExternalRequest
+    data class Links(val links: List<String>) : ExternalRequest
+}
+
 object ExternalOpen {
-    internal val requests = Channel<() -> List<MediaRef>>(Channel.UNLIMITED)
+    internal val requests = Channel<ExternalRequest>(Channel.UNLIMITED)
 
     fun open(files: List<File>) {
-        if (files.isNotEmpty()) requests.trySend { withMissing(files).map(::mediaRefOf) }
+        if (files.isNotEmpty()) requests.trySend(ExternalRequest.Files(files))
     }
 
     /** Plays the http and https links among [links]; anything else is left alone. */
     fun openLinks(links: List<String>) {
         val web = links.filter(::isWebLink)
         // A private link is never named by its token (AST-034).
-        if (web.isNotEmpty()) requests.trySend { web.map { PrivateLinks.safeTitled(mediaRefOfLink(it)) } }
+        if (web.isNotEmpty()) requests.trySend(ExternalRequest.Links(web))
     }
 }
 
@@ -180,17 +204,31 @@ fun runDesktopApp(config: DesktopConfig) {
         // Built-in plugins plus the jars added to the plugins folder (only those switched on load).
         val pluginManager = remember { selfTest?.let { DesktopPlugins(settings, config.plugins, it.pluginsFolder) } ?: DesktopPlugins(settings, config.plugins) }
         val theme = remember { com.ks.jaiplayer.theme.ThemeModeSetting(settings) }
-        val host = remember { DesktopHost(config.nativeFolderDialog, config.folderPicker, pluginManager, if (config.transparentTitleBar) MAC_TITLE_BAR_DP else 0, theme) { windowRef[0] } }
         // Set below: the updater lets go of everything as Quit does, so no file is in use when the installer starts.
         val letGo = remember { arrayOf({}) }
         val shownApp = remember { arrayOfNulls<JaiPlayerState>(1) }
+        val appScope = rememberCoroutineScope()
+        val folderOpener = remember(appScope) { DesktopFolderOpener(appScope, Dispatchers.IO) }
+        DisposableEffect(folderOpener) { onDispose { folderOpener.cancel() } }
+        val host = remember {
+            DesktopHost(
+                config.nativeFolderDialog,
+                config.folderPicker,
+                pluginManager,
+                if (config.transparentTitleBar) MAC_TITLE_BAR_DP else 0,
+                theme,
+                folderOpener,
+                onFolderScanned = { name, result, open -> shownApp[0]?.folderScanned(name, result, open) },
+                window = { windowRef[0] },
+            )
+        }
         val updater = remember {
             desktopUpdater(settings, isBusy = { shownApp[0]?.screen == Screen.Player }, beforeQuit = { java.awt.EventQueue.invokeAndWait { letGo[0]() } })
         }
         val app = remember { JaiPlayerState(engine, host, settings, config.systemLanguages, pluginManager.active(), updater).also { shownApp[0] = it } }
 
         // The last position is recorded, then saved to disk before the app goes (AST-036).
-        val release = { app.onBackground(); (settings as? PrefsSettingsStore)?.flushNow(); config.integration?.stop(); engine.release() }
+        val release = { folderOpener.cancel(); app.onBackground(); (settings as? PrefsSettingsStore)?.flushNow(); config.integration?.stop(); engine.release() }
         letGo[0] = release
         val quit = { release(); exitApplication() }
         // A self-test run shows its window only once it is behind all others (SelfTestHooks.beforeShow).
@@ -270,11 +308,21 @@ fun runDesktopApp(config: DesktopConfig) {
                 }
             }
             LaunchedEffect(Unit) {
-                ExternalOpen.requests.receiveAsFlow().collect { media ->
-                    app.openAll(media())
-                    // Opened from outside (Finder, Explorer, a second launch): bring the window forward.
-                    if (window.state == Frame.ICONIFIED) window.state = Frame.NORMAL
-                    window.toFront()
+                ExternalOpen.requests.receiveAsFlow().collect { request ->
+                    when (request) {
+                        is ExternalRequest.Files -> folderOpener.openPaths(request.files, keepMissing = true) { items ->
+                            app.openAll(items)
+                            // Opened from outside (Finder, Explorer, a second launch): bring the window forward.
+                            if (window.state == Frame.ICONIFIED) window.state = Frame.NORMAL
+                            window.toFront()
+                        }
+                        is ExternalRequest.Links -> {
+                            folderOpener.cancel()
+                            app.openAll(request.links.map { PrivateLinks.safeTitled(mediaRefOfLink(it)) })
+                            if (window.state == Frame.ICONIFIED) window.state = Frame.NORMAL
+                            window.toFront()
+                        }
+                    }
                 }
             }
             // Pre-warm reduceMotion off the UI thread so the first Player open never forks a process synchronously.
@@ -326,6 +374,12 @@ fun runDesktopApp(config: DesktopConfig) {
                     if (config.ownMenuBar) DesktopOwnMenuBar(app, config, darkScreen, quit, window) { menusNow[0] = it }
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
                         JaiPlayerApp(app)
+                        if (folderOpener.isScanning) {
+                            FolderScanningBanner(
+                                onCancel = folderOpener::cancel,
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp),
+                            )
+                        }
                         // The transparent title bar's strip still moves the window (the traffic lights
                         // are drawn by macOS above it).
                         if (config.transparentTitleBar) {
@@ -526,6 +580,29 @@ private fun pluginNode(entry: MenuEntry, state: PluginScreenState): MenuItemNode
     onClick = entry.onClick,
 )
 
+/** Non-blocking banner shown while a desktop folder scan runs off the UI thread. */
+@Composable
+private fun FolderScanningBanner(onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            Text(stringResource(Res.string.common_loading), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.width(4.dp))
+            TextButton(onClick = onCancel) { Text(stringResource(Res.string.common_cancel)) }
+        }
+    }
+}
+
 /** File dialogs and file checks for macOS and Windows. */
 private class DesktopHost(
     private val nativeFolderDialog: Boolean,
@@ -533,6 +610,8 @@ private class DesktopHost(
     override val plugins: PluginManager,
     override val titleBarInsetDp: Int,
     override val theme: com.ks.jaiplayer.settings.ThemeSetting,
+    private val folderOpener: DesktopFolderOpener,
+    private val onFolderScanned: (String, com.ks.jaiplayer.player.FolderScan, (List<MediaRef>) -> Unit) -> Unit,
     private val window: () -> Frame?,
 ) : PlatformHost {
     override val formFactor = FormFactor.Desktop
@@ -551,8 +630,8 @@ private class DesktopHost(
 
     override fun pickFolder(onPicked: (List<MediaRef>) -> Unit) {
         fun open(folder: File?) {
-            val files = collectMedia(listOfNotNull(folder))
-            if (files.isNotEmpty()) onPicked(files.map(::mediaRefOf))
+            if (folder == null) return
+            folderOpener.openFolder(folder) { name, result -> onFolderScanned(name, result, onPicked) }
         }
         val picker = folderPicker
         if (picker != null) picker(window(), ::chooseFolder, ::open) else open(chooseFolder())
