@@ -87,6 +87,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -244,6 +245,7 @@ fun runDesktopApp(config: DesktopConfig) {
                 folderOpener = folderOpener,
                 onFolderScanned = { name, result, open -> shownApp[0]?.folderScanned(name, result, open) },
                 keepOnTop = keepOnTopControl,
+                appScope = appScope,
                 window = { windowRef[0] },
             )
         }
@@ -721,6 +723,7 @@ private class DesktopHost(
     private val folderOpener: DesktopFolderOpener,
     private val onFolderScanned: (String, com.ks.jaiplayer.player.FolderScan, (List<MediaRef>) -> Unit) -> Unit,
     override val keepOnTop: KeepOnTopControl,
+    private val appScope: kotlinx.coroutines.CoroutineScope,
     private val window: () -> Frame?,
 ) : PlatformHost {
     override val formFactor = FormFactor.Desktop
@@ -766,6 +769,22 @@ private class DesktopHost(
     }
 
     override val tags = com.ks.jaiplayer.player.TagReader { media, withArt -> fileOf(media)?.let { com.ks.jaiplayer.player.TagParser.read(it, withArt) } }
+
+    override fun saveSnapshot(
+        engine: com.ks.utility.playbackengine.player.PlayerEngine,
+        onResult: (saved: Boolean, detail: String) -> Unit,
+    ) {
+        appScope.launch(Dispatchers.IO) {
+            val file = runCatching { SnapshotPaths.nextSnapshotFile(createDir = true) }
+                .getOrElse { err ->
+                    kotlinx.coroutines.withContext(Dispatchers.Main) { onResult(false, err.message ?: "Pictures folder unavailable") }
+                    return@launch
+                }
+            val saved = engine.takeSnapshot(file.absolutePath)
+            val detail = if (saved) file.name else (engine.lastSnapshotError() ?: "Could not write snapshot file")
+            kotlinx.coroutines.withContext(Dispatchers.Main) { onResult(saved, detail) }
+        }
+    }
 
     override fun exists(media: MediaRef) = fileOf(media)?.isFile == true
 

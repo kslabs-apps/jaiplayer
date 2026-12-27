@@ -82,6 +82,14 @@ interface PlatformHost {
 
     /** Desktop "Keep window on top" toggle (J5 / C5); null on Phone and TV. */
     val keepOnTop: KeepOnTopControl? get() = null
+
+    /**
+     * Saves the current video frame to local disk (J4 / C4); calls [onResult] on the UI thread with
+     * `saved = true` and the saved file name ONLY once verified on disk, or `saved = false` and a reason.
+     */
+    fun saveSnapshot(engine: PlayerEngine, onResult: (saved: Boolean, detail: String) -> Unit) {
+        onResult(false, "Snapshots are not supported on this device")
+    }
 }
 
 /** Desktop "Keep window on top" toggle (J5 / C5), surfaced in View menu and More. */

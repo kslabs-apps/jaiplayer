@@ -26,6 +26,8 @@
     "other": "Forward {count} seconds"
   },
   "player.close": "Close video",
+  "player.snapshotSaved": "Saved: {name}",
+  "player.snapshotFailed": "Could not save picture: {reason}",
   "menu.file": "File",
   "menu.openRecent": "Open recent",
   "menu.playback": "Playback",

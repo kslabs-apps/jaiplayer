@@ -26,6 +26,8 @@
     "other": "{count} सेकंड आगे"
   },
   "player.close": "वीडियो बंद करें",
+  "player.snapshotSaved": "सेव हुआ: {name}",
+  "player.snapshotFailed": "तस्वीर सेव नहीं हुई: {reason}",
   "menu.file": "फ़ाइल",
   "menu.openRecent": "हाल की फ़ाइलें खोलें",
   "menu.playback": "प्लेबैक",

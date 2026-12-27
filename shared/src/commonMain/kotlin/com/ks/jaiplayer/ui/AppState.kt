@@ -14,6 +14,8 @@ import com.ks.jaiplayer.plugin.PrefixedSettings
 import com.ks.jaiplayer.settings.LanguageChoice
 import com.ks.jaiplayer.settings.SettingsStore
 import com.ks.jaiplayer.settings.SoundSettingsStore
+import com.ks.jaiplayer.settings.TimingStore
+import kotlin.time.Clock
 import com.ks.jaiplayer.player.PlayerAction
 import com.ks.utility.playbackui.EpisodeList
 import com.ks.utility.playbackui.EpisodeNavigator
@@ -52,6 +54,9 @@ enum class Screen { Home, Player }
 /** A file that could not be opened (JP-025). */
 /** Why nothing opened. FolderEmpty and FolderUnreadable: a picked folder held no media, or could not be read (AST-037). */
 enum class OpenProblem { NotFound, CannotPlay, FolderEmpty, FolderUnreadable }
+
+/** Transient result of saving a video frame snapshot (J4 / C4). */
+data class SnapshotNotice(val saved: Boolean, val detail: String)
 
 class JaiPlayerState(
     val engine: PlayerEngine,
@@ -120,6 +125,9 @@ class JaiPlayerState(
 
     /** The state behind ks-utility's player screen. */
     val player: PlayerStateHolder
+    val timingStore = TimingStore(settings)
+    /** Transient status after saving a frame snapshot (cleared automatically after a few seconds). */
+    var snapshotNotice by mutableStateOf<SnapshotNotice?>(null)
 
     init {
         require(plugins.map { it.id }.toSet().size == plugins.size) { "Two plugins share an id" }
@@ -191,6 +199,10 @@ class JaiPlayerState(
         readTags(list)
         val saved = if (resume) plugins.savedPosition(media.uri) else null
         if (resume) player.open(media, saved?.first ?: 0, saved?.second ?: 0) else engine.open(media)
+        timingStore.get(media.uri)?.let { timing ->
+            if (timing.subtitleDelayMs != 0L) engine.setSubtitleDelay(timing.subtitleDelayMs)
+            if (timing.audioDelayMs != 0L) engine.setAudioDelay(timing.audioDelayMs)
+        }
         screen = Screen.Player
         confirmedUri = null
         watchOpening(media)

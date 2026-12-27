@@ -3,8 +3,9 @@ package com.ks.jaiplayer.desktop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.ks.jaiplayer.FakeEngine
@@ -78,7 +79,9 @@ class DesktopKeepOnTopTest {
         val keepItemAfter = lastMenus.first { it.label == "View" }.items.filterIsInstance<MenuItemNode>().first { it.label == "Keep window on top" }
         assertEquals(true, keepItemAfter.checked)
 
-        onNodeWithContentDescription("Keep window on top").performClick()
+        onNodeWithContentDescription("More").performClick()
+        waitForIdle()
+        onNodeWithText("Keep window on top · On").performClick()
         waitForIdle()
         assertFalse(flag.value)
     }
@@ -110,6 +113,8 @@ class DesktopKeepOnTopTest {
         waitForIdle()
         val viewMenu = lastMenus.first { it.label == "View" }
         assertTrue(viewMenu.items.filterIsInstance<MenuItemNode>().none { it.label == "Keep window on top" })
-        assertEquals(0, onAllNodesWithContentDescription("Keep window on top").fetchSemanticsNodes().size)
+        onNodeWithContentDescription("More").performClick()
+        waitForIdle()
+        assertEquals(0, onAllNodesWithText("Keep window on top", substring = true).fetchSemanticsNodes().size)
     }
 }
