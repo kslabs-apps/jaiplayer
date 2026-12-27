@@ -30,6 +30,7 @@
   "menu.openRecent": "हाल की फ़ाइलें खोलें",
   "menu.playback": "प्लेबैक",
   "menu.view": "व्यू",
+  "menu.keepOnTop": "विंडो सबसे ऊपर रखें",
   "menu.quit": "JaiPlayer बंद करें",
   "error.vlcMissing.title": "वीडियो प्लेयर नहीं मिला",
   "error.vlcMissing.body": "JaiPlayer अपना वीडियो प्लेयर शुरू नहीं कर सका। JaiPlayer दोबारा इंस्टॉल करें, फिर उसे खोलें।",

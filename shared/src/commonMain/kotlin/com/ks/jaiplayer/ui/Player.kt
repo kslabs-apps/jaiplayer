@@ -1,6 +1,12 @@
 package com.ks.jaiplayer.ui
 
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import com.ks.jaiplayer.resources.Res
+import com.ks.jaiplayer.resources.menu_keep_on_top
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -58,7 +64,20 @@ fun Player(app: JaiPlayerState) {
         ),
         slots = PlayerSlots(
             video = { modifier, fill -> VideoSurface(app.engine, modifier, fill = fill) },
-            extras = { ui -> app.plugins.controls.sortedBy { it.first }.forEach { (_, content) -> content(ui.playback) } },
+            extras = { ui ->
+                val keepOnTop = host.keepOnTop
+                if (keepOnTop != null) {
+                    val label = stringResource(Res.string.menu_keep_on_top)
+                    IconButton(onClick = keepOnTop::toggle) {
+                        Icon(
+                            JaiIcons.Pin,
+                            contentDescription = label,
+                            tint = if (keepOnTop.isOn) MaterialTheme.colorScheme.primary else Color.White,
+                        )
+                    }
+                }
+                app.plugins.controls.sortedBy { it.first }.forEach { (_, content) -> content(ui.playback) }
+            },
             artwork = { episode, modifier ->
                 val bytes = app.songTags[episode.id]?.art
                 val picture = remember(bytes) { bytes?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } }

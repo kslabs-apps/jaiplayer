@@ -61,6 +61,7 @@ import com.ks.jaiplayer.resources.menu_help
 import com.ks.jaiplayer.resources.menu_zoom
 import com.ks.jaiplayer.resources.menu_minimize
 import com.ks.jaiplayer.resources.menu_window
+import com.ks.jaiplayer.resources.menu_keep_on_top
 import com.ks.jaiplayer.resources.player_close
 import com.ks.jaiplayer.resources.player_full_screen
 import com.ks.jaiplayer.resources.player_mute
@@ -73,6 +74,7 @@ import com.ks.jaiplayer.ui.DeviceSetting
 import com.ks.jaiplayer.ui.FormFactor
 import com.ks.jaiplayer.ui.JaiPlayerApp
 import com.ks.jaiplayer.ui.JaiPlayerState
+import com.ks.jaiplayer.ui.KeepOnTopControl
 import com.ks.jaiplayer.ui.PlatformHost
 import com.ks.jaiplayer.ui.PluginManager
 import com.ks.jaiplayer.ui.ProvideLanguage
@@ -209,6 +211,13 @@ fun runDesktopApp(config: DesktopConfig) {
         val theme = remember { com.ks.jaiplayer.theme.ThemeModeSetting(settings) }
         val fitWindowSetting = remember { FitWindowSetting(settings) }
         val fitWindowEnabled = remember { mutableStateOf(fitWindowSetting.isOn()) }
+        val alwaysOnTop = remember { mutableStateOf(false) }
+        val keepOnTopControl = remember {
+            object : KeepOnTopControl {
+                override val isOn: Boolean get() = alwaysOnTop.value
+                override fun toggle() { alwaysOnTop.value = !alwaysOnTop.value }
+            }
+        }
         val shapeController = remember { DesktopWindowShapeController(initialHomeBounds = restored) }
         // Set below: the updater lets go of everything as Quit does, so no file is in use when the installer starts.
         val letGo = remember { arrayOf({}) }
@@ -234,6 +243,7 @@ fun runDesktopApp(config: DesktopConfig) {
                 ),
                 folderOpener = folderOpener,
                 onFolderScanned = { name, result, open -> shownApp[0]?.folderScanned(name, result, open) },
+                keepOnTop = keepOnTopControl,
                 window = { windowRef[0] },
             )
         }
@@ -436,6 +446,9 @@ fun runDesktopApp(config: DesktopConfig) {
                     }
                 }
             }
+            LaunchedEffect(alwaysOnTop.value) {
+                window.isAlwaysOnTop = alwaysOnTop.value
+            }
             LaunchedEffect(app.fullScreen) {
                 if (app.fullScreen) fullScreenMemory.enter(windowState, FrameAccess(window))
                 else { fullScreenMemory.leave(windowState); fullScreenMemory.settle(windowState, FrameAccess(window)) }
@@ -563,11 +576,16 @@ private fun appMenus(app: JaiPlayerState, config: DesktopConfig, quit: () -> Uni
         add(MenuItemNode(stringResource(Res.string.player_mute), onClick = { app.controller.perform(PlayerAction.ToggleMute) }))
         addAll(pluginEntries(MenuGroup.Playback))
     }
-    val view = listOf(
-        MenuItemNode(stringResource(Res.string.player_full_screen), enabled = inPlayer,
+    val keepOnTop = app.host.keepOnTop
+    val view = buildList {
+        add(MenuItemNode(stringResource(Res.string.player_full_screen), enabled = inPlayer,
             shortcut = if (config.useMetaShortcuts) MenuShortcut(Key.F, meta = true, ctrl = true) else MenuShortcut(Key.F11),
-            onClick = { app.fullScreen = !app.fullScreen }),
-    )
+            onClick = { app.fullScreen = !app.fullScreen }))
+        if (keepOnTop != null) {
+            add(MenuSeparator)
+            add(MenuItemNode(stringResource(Res.string.menu_keep_on_top), checked = keepOnTop.isOn, onClick = keepOnTop::toggle))
+        }
+    }
     val windowMenu = if (config.systemAppMenu) listOf(
         MenuItemNode(stringResource(Res.string.menu_minimize), shortcut = shortcut(Key.M), onClick = { window.state = Frame.ICONIFIED }),
         MenuItemNode(stringResource(Res.string.menu_zoom), onClick = {
@@ -702,6 +720,7 @@ private class DesktopHost(
     fitWindowDeviceSetting: DeviceSetting,
     private val folderOpener: DesktopFolderOpener,
     private val onFolderScanned: (String, com.ks.jaiplayer.player.FolderScan, (List<MediaRef>) -> Unit) -> Unit,
+    override val keepOnTop: KeepOnTopControl,
     private val window: () -> Frame?,
 ) : PlatformHost {
     override val formFactor = FormFactor.Desktop

@@ -79,6 +79,15 @@ interface PlatformHost {
 
     /** Switches that only make sense on this platform, shown under "This device" in Settings. */
     val deviceSettings: List<DeviceSetting> get() = emptyList()
+
+    /** Desktop "Keep window on top" toggle (J5 / C5); null on Phone and TV. */
+    val keepOnTop: KeepOnTopControl? get() = null
+}
+
+/** Desktop "Keep window on top" toggle (J5 / C5), surfaced in View menu and More. */
+interface KeepOnTopControl {
+    val isOn: Boolean
+    fun toggle()
 }
 
 /** The phone player's rotation as the shared player uses it: the state, and the events it takes. */

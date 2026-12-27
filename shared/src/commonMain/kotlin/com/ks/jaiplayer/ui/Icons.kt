@@ -151,6 +151,13 @@ object JaiIcons {
         moveTo(3.5f, 6f); lineTo(9.5f, 6f); lineTo(11.5f, 8f); lineTo(20.5f, 8f); lineTo(20.5f, 18.5f); lineTo(3.5f, 18.5f); close()
     })
 
+    /** Pin (keep window on top): drawn on the 24 × 24 grid. */
+    val Pin = icon("pin", stroked = {
+        moveTo(8f, 4f); lineTo(16f, 4f)
+        moveTo(10f, 4f); lineTo(9f, 11f); lineTo(6f, 14f); lineTo(18f, 14f); lineTo(15f, 11f); lineTo(14f, 4f)
+        moveTo(12f, 14f); lineTo(12f, 20f)
+    })
+
     private fun PathBuilder.addCircle(cx: Float, cy: Float, r: Float) {
         moveTo(cx - r, cy)
         arcTo(r, r, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = cx + r, y1 = cy)
