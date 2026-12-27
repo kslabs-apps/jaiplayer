@@ -24,6 +24,7 @@ class MacIntegration : DesktopIntegration {
     private var perform: (PlayerAction) -> Unit = {}
     private val objc by lazy { runCatching { ObjC() }.getOrNull() }
     private var lastInfo: NowPlaying? = null
+    private var lastAspectRatio: Double? = null
 
     override fun start(window: java.awt.Window, labels: com.ks.jaiplayer.desktop.IntegrationLabels, perform: (PlayerAction) -> Unit) {
         this.perform = perform
@@ -115,8 +116,16 @@ class MacIntegration : DesktopIntegration {
         runCatching { objc?.setNowPlaying(nowPlaying) }
     }
 
+    override fun setContentAspectRatio(window: java.awt.Window, ratio: Double?, extraTopDp: Int) {
+        val target = ratio?.takeIf { it.isFinite() && it > 0.0 }
+        if (target == lastAspectRatio) return
+        lastAspectRatio = target
+        runCatching { objc?.setContentAspectRatio(window.name, (window as? java.awt.Frame)?.title, target) }
+    }
+
     override fun stop() {
         keepAwake(false)
+        lastAspectRatio = null
         runCatching { objc?.setNowPlaying(null) }
     }
 
@@ -182,6 +191,33 @@ private class ObjC {
     private fun nsString(s: String): Pointer? = send(cls("NSString"), "stringWithUTF8String:", s)
     private fun nsNumber(d: Double): Pointer? = send(cls("NSNumber"), "numberWithDouble:", d)
     private fun key(name: String): Pointer = mediaPlayer.getGlobalVariableAddress(name).getPointer(0)
+
+    /** Sets (or clears, for null) NSWindow.contentAspectRatio on the app's matching window (smooth native drag lock). */
+    fun setContentAspectRatio(@Suppress("UNUSED_PARAMETER") name: String?, title: String?, ratio: Double?) {
+        val app = send(cls("NSApplication"), "sharedApplication") ?: return
+        val windows = send(app, "windows") ?: return
+        val count = sendLong(windows, "count").toInt()
+        if (count <= 0) return
+        var target: Pointer? = null
+        if (count == 1) {
+            target = send(windows, "objectAtIndex:", 0L)
+        } else {
+            for (i in 0 until count) {
+                val w = send(windows, "objectAtIndex:", i.toLong()) ?: continue
+                if (title != null) {
+                    val tPtr = send(w, "title")
+                    val utf8 = send(tPtr, "UTF8String")
+                    if (utf8?.getString(0, "UTF-8") == title) { target = w; break }
+                }
+            }
+            if (target == null) target = send(app, "mainWindow") ?: send(windows, "objectAtIndex:", 0L)
+        }
+        val nsWindow = target ?: return
+        // On arm64, NSSize (two doubles) is passed identically to two double arguments (d0, d1).
+        val w = ratio ?: 0.0
+        val h = if (ratio != null) 1.0 else 0.0
+        msgSend.invokeVoid(arrayOf(nsWindow, sel("setContentAspectRatio:"), w, h))
+    }
 
     /** Sets (or clears, for null) the system's Now Playing entry. */
     fun setNowPlaying(info: NowPlaying?) {

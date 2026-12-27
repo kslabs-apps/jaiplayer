@@ -101,6 +101,8 @@
   "settings.pluginFolder": "फ़ोल्डर खोलें",
   "settings.tunneling": "टनल्ड प्लेबैक",
   "settings.tunnelingHint": "कुछ टीवी पर 4K को और आसानी से चला सकता है। तस्वीर या आवाज़ अटके तो इसे बंद करें।",
+  "settings.fitWindow": "विंडो को वीडियो के साइज़ में रखें",
+  "settings.fitWindowHint": "फ़ुल स्क्रीन न होने पर विंडो का साइज़ वीडियो के हिसाब से बदलता है।",
   "audio.effects": "ऑडियो इफ़ेक्ट",
   "audio.on": "ऑडियो इफ़ेक्ट चालू",
   "audio.forVideos": "वीडियो के लिए प्रीसेट",

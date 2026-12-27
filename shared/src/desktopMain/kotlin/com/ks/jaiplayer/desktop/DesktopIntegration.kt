@@ -42,4 +42,10 @@ interface DesktopIntegration {
      * pinch in, once per gesture, on the window's thread. Does nothing where pinches are not reported.
      */
     fun pinch(window: java.awt.Window, onPinch: (zoomIn: Boolean) -> Unit) {}
+
+    /**
+     * Locks the [window]'s content area (excluding title bar and any [extraTopDp] app menu bar) to
+     * width/height [ratio] while the user drags an edge; null frees the shape.
+     */
+    fun setContentAspectRatio(window: java.awt.Window, ratio: Double?, extraTopDp: Int = 0) {}
 }

@@ -67,6 +67,9 @@ import com.ks.jaiplayer.resources.player_mute
 import com.ks.jaiplayer.resources.player_play
 import com.ks.jaiplayer.resources.player_seek_back
 import com.ks.jaiplayer.resources.player_seek_forward
+import com.ks.jaiplayer.resources.settings_fit_window
+import com.ks.jaiplayer.resources.settings_fit_window_hint
+import com.ks.jaiplayer.ui.DeviceSetting
 import com.ks.jaiplayer.ui.FormFactor
 import com.ks.jaiplayer.ui.JaiPlayerApp
 import com.ks.jaiplayer.ui.JaiPlayerState
@@ -204,6 +207,9 @@ fun runDesktopApp(config: DesktopConfig) {
         // Built-in plugins plus the jars added to the plugins folder (only those switched on load).
         val pluginManager = remember { selfTest?.let { DesktopPlugins(settings, config.plugins, it.pluginsFolder) } ?: DesktopPlugins(settings, config.plugins) }
         val theme = remember { com.ks.jaiplayer.theme.ThemeModeSetting(settings) }
+        val fitWindowSetting = remember { FitWindowSetting(settings) }
+        val fitWindowEnabled = remember { mutableStateOf(fitWindowSetting.isOn()) }
+        val shapeController = remember { DesktopWindowShapeController(initialHomeBounds = restored) }
         // Set below: the updater lets go of everything as Quit does, so no file is in use when the installer starts.
         val letGo = remember { arrayOf({}) }
         val shownApp = remember { arrayOfNulls<JaiPlayerState>(1) }
@@ -217,7 +223,16 @@ fun runDesktopApp(config: DesktopConfig) {
                 pluginManager,
                 if (config.transparentTitleBar) MAC_TITLE_BAR_DP else 0,
                 theme,
-                folderOpener,
+                fitWindowDeviceSetting = DeviceSetting(
+                    label = Res.string.settings_fit_window,
+                    description = Res.string.settings_fit_window_hint,
+                    isOn = { fitWindowEnabled.value },
+                    set = { on ->
+                        fitWindowSetting.set(on)
+                        fitWindowEnabled.value = on
+                    },
+                ),
+                folderOpener = folderOpener,
                 onFolderScanned = { name, result, open -> shownApp[0]?.folderScanned(name, result, open) },
                 window = { windowRef[0] },
             )
@@ -327,7 +342,7 @@ fun runDesktopApp(config: DesktopConfig) {
             }
             // Pre-warm reduceMotion off the UI thread so the first Player open never forks a process synchronously.
             LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { host.reduceMotion } }
-            // Never smaller than the layouts are made for; remember the frame (not in full screen).
+            // Never smaller than the layouts are made for; remember the frame (not in full screen, and keep Home's frame while video-shaped).
             LaunchedEffect(Unit) {
                 window.minimumSize = MINIMUM_WINDOW
                 var lastSaved = restored
@@ -342,9 +357,82 @@ fun runDesktopApp(config: DesktopConfig) {
                     // While maximised keep the floating frame, so un-maximising and restarting find it.
                     val b = if (maximized && lastSaved != null) lastSaved!!.copy(maximized = true)
                     else WindowBounds(position.x.value.toInt(), position.y.value.toInt(), size.width.value.toInt(), size.height.value.toInt(), maximized)
-                    if (b != lastSaved) {
-                        lastSaved = b
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveBounds(settings, b) }
+                    if (!maximized) shapeController.noteHomeBounds(b)
+                    val toSave = shapeController.boundsToSave(b)
+                    if (toSave != lastSaved) {
+                        lastSaved = toSave
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveBounds(settings, toSave) }
+                    }
+                }
+            }
+            // Spec 51 Part 1: fit window to the film's displayed shape (SAR + rotation) and lock drag ratio.
+            LaunchedEffect(Unit) {
+                var wasInPlayer = false
+                combine(
+                    snapshotFlow { app.screen },
+                    snapshotFlow { fitWindowEnabled.value },
+                    snapshotFlow { windowState.placement },
+                    snapshotFlow { host.inPictureInPicture },
+                    engine.state.map { Triple(it.media, it.hasVideo, it.status) }.distinctUntilChanged(),
+                ) { screen, fitOn, placement, inPip, (media, hasVideo, _) ->
+                    arrayOf<Any?>(screen, fitOn, placement, inPip, media, hasVideo)
+                }.collect { state ->
+                    val screen = state[0] as Screen
+                    val fitOn = state[1] as Boolean
+                    val placement = state[2] as WindowPlacement
+                    val inPip = state[3] as Boolean
+                    val media = state[4] as? MediaRef
+                    val hasVideo = state[5] as Boolean
+                    val extraTopDp = if (config.ownMenuBar && placement != WindowPlacement.Fullscreen) APP_MENU_BAR_DP else 0
+                    val chromeH = if (config.transparentTitleBar) 0 else window.insets.top + window.insets.bottom + extraTopDp
+                    val canFit = screen == Screen.Player && fitOn && hasVideo && !inPip && placement == WindowPlacement.Floating
+                    if (screen != Screen.Player) {
+                        config.integration?.setContentAspectRatio(window, null, 0)
+                        val restore = if (wasInPlayer) shapeController.exitVideoMode() else null
+                        wasInPlayer = false
+                        if (restore != null && placement == WindowPlacement.Floating) {
+                            windowState.position = androidx.compose.ui.window.WindowPosition(restore.x.dp, restore.y.dp)
+                            windowState.size = DpSize(restore.width.dp, restore.height.dp)
+                        }
+                        return@collect
+                    }
+                    wasInPlayer = true
+                    if (!canFit || media == null) {
+                        config.integration?.setContentAspectRatio(window, null, 0)
+                        if (!fitOn || !hasVideo) shapeController.exitVideoMode()?.let { restore ->
+                            if (placement == WindowPlacement.Floating) {
+                                windowState.position = androidx.compose.ui.window.WindowPosition(restore.x.dp, restore.y.dp)
+                                windowState.size = DpSize(restore.width.dp, restore.height.dp)
+                            }
+                        }
+                        return@collect
+                    }
+                    val shape = if (media.isStream) null else withContext(Dispatchers.IO) { fileOf(media)?.let(VideoShapeReader::read) }
+                    if (shape == null) {
+                        config.integration?.setContentAspectRatio(window, null, 0)
+                        return@collect
+                    }
+                    val current = WindowBounds(window.x, window.y, window.width, window.height)
+                    val screens = currentScreens()
+                    val screenArea = screens.firstOrNull {
+                        (current.x + current.width / 2) in it.x until it.x + it.width &&
+                            (current.y + current.height / 2) in it.y until it.y + it.height
+                    } ?: screens.firstOrNull() ?: ScreenArea(0, 0, current.width, current.height)
+                    val fitted = shapeController.onVideoShape(
+                        current = current,
+                        shape = shape,
+                        screen = screenArea,
+                        chromeHeight = chromeH,
+                        enabled = fitOn,
+                        maximized = placement == WindowPlacement.Maximized,
+                        fullScreen = placement == WindowPlacement.Fullscreen,
+                        hasVideo = hasVideo,
+                        inPip = inPip,
+                    )
+                    config.integration?.setContentAspectRatio(window, shape.displayAspectRatio, extraTopDp)
+                    if (fitted != null) {
+                        windowState.position = androidx.compose.ui.window.WindowPosition(fitted.x.dp, fitted.y.dp)
+                        windowState.size = DpSize(fitted.width.dp, fitted.height.dp)
                     }
                 }
             }
@@ -560,6 +648,7 @@ private data class ReportedUi(
 )
 
 private const val MAC_TITLE_BAR_DP = 28
+private const val APP_MENU_BAR_DP = 28
 
 /** JaiPlayer's icon from the app's resources, or null to keep the system's default. */
 private val windowIcon: androidx.compose.ui.graphics.painter.Painter? by lazy {
@@ -610,11 +699,14 @@ private class DesktopHost(
     override val plugins: PluginManager,
     override val titleBarInsetDp: Int,
     override val theme: com.ks.jaiplayer.settings.ThemeSetting,
+    fitWindowDeviceSetting: DeviceSetting,
     private val folderOpener: DesktopFolderOpener,
     private val onFolderScanned: (String, com.ks.jaiplayer.player.FolderScan, (List<MediaRef>) -> Unit) -> Unit,
     private val window: () -> Frame?,
 ) : PlatformHost {
     override val formFactor = FormFactor.Desktop
+
+    override val deviceSettings: List<DeviceSetting> = listOf(fitWindowDeviceSetting)
 
     override val isDev: Boolean = DesktopVariant.isDev
 

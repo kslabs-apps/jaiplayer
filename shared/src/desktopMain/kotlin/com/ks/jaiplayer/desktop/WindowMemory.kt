@@ -5,10 +5,10 @@ import com.ks.jaiplayer.ui.MIN_WINDOW_HEIGHT_DP
 import com.ks.jaiplayer.ui.MIN_WINDOW_WIDTH_DP
 
 /** A window's frame in logical pixels (the units the window system and Compose's dp share on desktop). */
-internal data class WindowBounds(val x: Int, val y: Int, val width: Int, val height: Int, val maximized: Boolean = false)
+data class WindowBounds(val x: Int, val y: Int, val width: Int, val height: Int, val maximized: Boolean = false)
 
 /** A screen's visible area. */
-internal data class ScreenArea(val x: Int, val y: Int, val width: Int, val height: Int)
+data class ScreenArea(val x: Int, val y: Int, val width: Int, val height: Int)
 
 private const val KEY = "window.bounds"
 

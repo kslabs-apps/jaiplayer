@@ -101,6 +101,8 @@
   "settings.pluginFolder": "Open folder",
   "settings.tunneling": "Tunnelled playback",
   "settings.tunnelingHint": "Can make 4K play more smoothly on some TVs. Turn it off if the picture or sound stutters.",
+  "settings.fitWindow": "Fit window to video",
+  "settings.fitWindowHint": "Matches the window shape to the video when not in full screen.",
   "audio.effects": "Audio effects",
   "audio.on": "Audio effects on",
   "audio.forVideos": "Preset for videos",
