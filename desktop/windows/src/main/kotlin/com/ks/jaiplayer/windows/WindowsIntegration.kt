@@ -146,7 +146,7 @@ private class AspectRatioHook private constructor(
 
     fun uninstall() {
         runCatching { User32.INSTANCE.SetWindowLongPtrW(hwnd, GWLP_WNDPROC, originalProc) }
-        proc = null
+        // Keep the callback pinned for the app's lifetime so late Win32 messages never jump to freed memory.
     }
 
     private fun handleSizing(wParam: Pointer?, lParam: Pointer?): Boolean {
@@ -206,6 +206,7 @@ private class AspectRatioHook private constructor(
 
     @Suppress("FunctionName")
     private interface User32 : StdCallLibrary {
+        fun GetWindowLongPtrW(hwnd: Pointer, index: Int): Pointer?
         fun SetWindowLongPtrW(hwnd: Pointer, index: Int, newProc: Pointer): Pointer?
         fun CallWindowProcW(prevProc: Pointer, hwnd: Pointer, msg: Int, wParam: Pointer?, lParam: Pointer?): Pointer?
         fun GetWindowRect(hwnd: Pointer, rect: Pointer): Boolean
@@ -216,20 +217,26 @@ private class AspectRatioHook private constructor(
     companion object {
         private const val GWLP_WNDPROC = -4
         private const val WM_SIZING = 0x0214
+        // Retained for the process lifetime so in-flight WndProc invocations stay valid.
+        private val retainedCallbacks = mutableListOf<WndProc>()
 
         fun install(hwnd: Pointer, window: java.awt.Window): AspectRatioHook? {
-            var hook: AspectRatioHook? = null
+            // Read the existing WndProc BEFORE installing our hook so synchronous messages never call NULL.
+            val orig = User32.INSTANCE.GetWindowLongPtrW(hwnd, GWLP_WNDPROC)
+            if (orig == null || Pointer.nativeValue(orig) == 0L) return null
+            val hook = AspectRatioHook(hwnd, window, orig)
             val cb = WndProc { h, msg, wp, lp ->
-                val current = hook
-                if (msg == WM_SIZING && current?.handleSizing(wp, lp) == true) {
+                if (msg == WM_SIZING && hook.handleSizing(wp, lp)) {
                     Pointer.createConstant(1)
                 } else {
-                    User32.INSTANCE.CallWindowProcW(current?.originalProc ?: Pointer.NULL, h, msg, wp, lp)
+                    User32.INSTANCE.CallWindowProcW(hook.originalProc, h, msg, wp, lp)
                 }
             }
-            val orig = User32.INSTANCE.SetWindowLongPtrW(hwnd, GWLP_WNDPROC, CallbackReference.getFunctionPointer(cb))
+            hook.proc = cb
+            val previous = User32.INSTANCE.SetWindowLongPtrW(hwnd, GWLP_WNDPROC, CallbackReference.getFunctionPointer(cb))
                 ?: return null
-            hook = AspectRatioHook(hwnd, window, orig).also { it.proc = cb }
+            if (Pointer.nativeValue(previous) == 0L) return null
+            synchronized(retainedCallbacks) { retainedCallbacks += cb }
             return hook
         }
     }

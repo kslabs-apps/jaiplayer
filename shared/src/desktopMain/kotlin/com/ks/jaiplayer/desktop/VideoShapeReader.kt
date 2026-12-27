@@ -55,23 +55,29 @@ internal object VideoShapeReader {
         val tkhdInfo = parseTkhd(raf, tkhd.dataStart, tkhd.end) ?: return null
         if (tkhdInfo.width <= 0 || tkhdInfo.height <= 0) return null
 
-        var sarNum = 1
-        var sarDen = 1
+        // MP4 tkhd already stores the display size; NEVER multiply pasp onto tkhd.
+        // Prefer coded stsd dimensions * pasp when both are present, else use tkhd alone (1:1).
         val minf = findBox(raf, mdia.dataStart, mdia.end, "minf")
         val stbl = minf?.let { findBox(raf, it.dataStart, it.end, "stbl") }
         val stsd = stbl?.let { findBox(raf, it.dataStart, it.end, "stsd") }
-        if (stsd != null) {
-            parsePaspFromStsd(raf, stsd.dataStart, stsd.end)?.let { (h, v) ->
-                if (h > 0 && v > 0) { sarNum = h; sarDen = v }
-            }
+        val stsdShape = stsd?.let { parseStsdShape(raf, it.dataStart, it.end) }
+        return if (stsdShape != null && stsdShape.hSpacing > 0 && stsdShape.vSpacing > 0) {
+            VideoDisplayShape(
+                width = stsdShape.codedWidth,
+                height = stsdShape.codedHeight,
+                sarNum = stsdShape.hSpacing,
+                sarDen = stsdShape.vSpacing,
+                rotationDegrees = tkhdInfo.rotationDegrees,
+            )
+        } else {
+            VideoDisplayShape(
+                width = tkhdInfo.width,
+                height = tkhdInfo.height,
+                sarNum = 1,
+                sarDen = 1,
+                rotationDegrees = tkhdInfo.rotationDegrees,
+            )
         }
-        return VideoDisplayShape(
-            width = tkhdInfo.width,
-            height = tkhdInfo.height,
-            sarNum = sarNum,
-            sarDen = sarDen,
-            rotationDegrees = tkhdInfo.rotationDegrees,
-        )
     }
 
     private data class TkhdInfo(val width: Int, val height: Int, val rotationDegrees: Int)
@@ -100,12 +106,20 @@ internal object VideoShapeReader {
         return TkhdInfo(width.roundToInt(), height.roundToInt(), rotation)
     }
 
-    private fun parsePaspFromStsd(raf: RandomAccessFile, dataStart: Long, end: Long): Pair<Int, Int>? {
+    private data class StsdShape(val codedWidth: Int, val codedHeight: Int, val hSpacing: Int, val vSpacing: Int)
+
+    private fun parseStsdShape(raf: RandomAccessFile, dataStart: Long, end: Long): StsdShape? {
         if (dataStart + 8 > end) return null
         raf.seek(dataStart + 4)
         val entryCount = raf.readInt()
         if (entryCount < 1) return null
         val entryBox = readBoxHeader(raf, dataStart + 8, end) ?: return null
+        // VisualSampleEntry: 6 reserved + 2 data_ref_idx + 16 pre/res/pre = 24 bytes, then u16 width, u16 height.
+        if (entryBox.dataStart + 28 > entryBox.end) return null
+        raf.seek(entryBox.dataStart + 24)
+        val codedW = raf.readUnsignedShort()
+        val codedH = raf.readUnsignedShort()
+        if (codedW <= 0 || codedH <= 0) return null
         // VisualSampleEntry has 78 bytes of fixed header after the 8-byte box header.
         val childStart = entryBox.dataStart + 78
         if (childStart >= entryBox.end) return null
@@ -114,7 +128,7 @@ internal object VideoShapeReader {
         raf.seek(pasp.dataStart)
         val hSpacing = raf.readInt()
         val vSpacing = raf.readInt()
-        return if (hSpacing > 0 && vSpacing > 0) hSpacing to vSpacing else null
+        return if (hSpacing > 0 && vSpacing > 0) StsdShape(codedW, codedH, hSpacing, vSpacing) else null
     }
 
     private data class BoxHeader(val type: String, val dataStart: Long, val end: Long)

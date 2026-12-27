@@ -172,6 +172,11 @@ class WindowAspectTest {
             val mkv = make("sar.mkv", "-f", "lavfi", "-i", "color=c=black:s=360x288:d=0.2", "-vf", "setsar=64/45", "-c:v", "libx264", "-pix_fmt", "yuv420p")
             val mkvShape = assertNotNull(VideoShapeReader.read(mkv))
             assertTrue(abs(mkvShape.displayAspectRatio - (16.0 / 9.0)) < 0.03, "$mkvShape")
+
+            // Regression (Page 53 repair #3): 720x576 anamorphic 16:9 MP4 must NOT double-multiply pasp onto tkhd.
+            val palWide = make("pal16x9.mp4", "-f", "lavfi", "-i", "color=c=black:s=720x576:d=0.2", "-vf", "setsar=64/45", "-c:v", "libx264", "-pix_fmt", "yuv420p")
+            val palWideShape = assertNotNull(VideoShapeReader.read(palWide))
+            assertTrue(abs(palWideShape.displayAspectRatio - (16.0 / 9.0)) < 0.02, "expected ~16:9, got $palWideShape")
         } finally {
             dir.deleteRecursively()
         }

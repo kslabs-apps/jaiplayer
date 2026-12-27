@@ -24,7 +24,7 @@ class MacIntegration : DesktopIntegration {
     private var perform: (PlayerAction) -> Unit = {}
     private val objc by lazy { runCatching { ObjC() }.getOrNull() }
     private var lastInfo: NowPlaying? = null
-    private var lastAspectRatio: Double? = null
+    @Volatile private var lastAspectRatio: Double? = null
 
     override fun start(window: java.awt.Window, labels: com.ks.jaiplayer.desktop.IntegrationLabels, perform: (PlayerAction) -> Unit) {
         this.perform = perform
@@ -119,8 +119,12 @@ class MacIntegration : DesktopIntegration {
     override fun setContentAspectRatio(window: java.awt.Window, ratio: Double?, extraTopDp: Int) {
         val target = ratio?.takeIf { it.isFinite() && it > 0.0 }
         if (target == lastAspectRatio) return
-        lastAspectRatio = target
-        runCatching { objc?.setContentAspectRatio(window.name, (window as? java.awt.Frame)?.title, target) }
+        val title = (window as? java.awt.Frame)?.title
+        runCatching {
+            objc?.setContentAspectRatioOnMain(window.name, title, target) { ok ->
+                if (ok) lastAspectRatio = target
+            }
+        }
     }
 
     override fun stop() {
@@ -192,12 +196,51 @@ private class ObjC {
     private fun nsNumber(d: Double): Pointer? = send(cls("NSNumber"), "numberWithDouble:", d)
     private fun key(name: String): Pointer = mediaPlayer.getGlobalVariableAddress(name).getPointer(0)
 
+    private val libSystem = NativeLibrary.getInstance("System")
+    private val dispatchMainQueue = libSystem.getGlobalVariableAddress("_dispatch_main_q")
+    private val dispatchAsyncF = libSystem.getFunction("dispatch_async_f")
+    private val pendingMainCallbacks = java.util.Collections.synchronizedSet(mutableSetOf<DispatchWork>())
+
+    private fun interface DispatchWork : Callback {
+        fun invoke(context: Pointer?)
+    }
+
+    private fun runOnMainThread(block: () -> Unit) {
+        val nsThread = cls("NSThread")
+        val isMain = nsThread != null && sendLong(nsThread, "isMainThread") != 0L
+        if (isMain) {
+            block()
+            return
+        }
+        lateinit var work: DispatchWork
+        work = DispatchWork { _ ->
+            try {
+                block()
+            } finally {
+                pendingMainCallbacks.remove(work)
+            }
+        }
+        pendingMainCallbacks.add(work)
+        dispatchAsyncF.invokeVoid(arrayOf(dispatchMainQueue, Pointer.NULL, work))
+    }
+
+    /**
+     * Sets (or clears, for null) NSWindow.contentAspectRatio on the AppKit main thread.
+     * Calls [onDone] with true only after AppKit accepts the call on the matching window.
+     */
+    fun setContentAspectRatioOnMain(@Suppress("UNUSED_PARAMETER") name: String?, title: String?, ratio: Double?, onDone: (Boolean) -> Unit) {
+        runOnMainThread {
+            val ok = runCatching { setContentAspectRatio(name, title, ratio) }.getOrDefault(false)
+            onDone(ok)
+        }
+    }
+
     /** Sets (or clears, for null) NSWindow.contentAspectRatio on the app's matching window (smooth native drag lock). */
-    fun setContentAspectRatio(@Suppress("UNUSED_PARAMETER") name: String?, title: String?, ratio: Double?) {
-        val app = send(cls("NSApplication"), "sharedApplication") ?: return
-        val windows = send(app, "windows") ?: return
+    private fun setContentAspectRatio(@Suppress("UNUSED_PARAMETER") name: String?, title: String?, ratio: Double?): Boolean {
+        val app = send(cls("NSApplication"), "sharedApplication") ?: return false
+        val windows = send(app, "windows") ?: return false
         val count = sendLong(windows, "count").toInt()
-        if (count <= 0) return
+        if (count <= 0) return false
         var target: Pointer? = null
         if (count == 1) {
             target = send(windows, "objectAtIndex:", 0L)
@@ -212,11 +255,12 @@ private class ObjC {
             }
             if (target == null) target = send(app, "mainWindow") ?: send(windows, "objectAtIndex:", 0L)
         }
-        val nsWindow = target ?: return
+        val nsWindow = target ?: return false
         // On arm64, NSSize (two doubles) is passed identically to two double arguments (d0, d1).
         val w = ratio ?: 0.0
         val h = if (ratio != null) 1.0 else 0.0
         msgSend.invokeVoid(arrayOf(nsWindow, sel("setContentAspectRatio:"), w, h))
+        return true
     }
 
     /** Sets (or clears, for null) the system's Now Playing entry. */
