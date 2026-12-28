@@ -50,11 +50,26 @@ capture_and_check() {
   adb_s shell rm -f /sdcard/jai-dump.xml >/dev/null 2>&1
   adb_s exec-out screencap -p > "$out_dir/${tag}.png"
 
+  # Read the actual captured screenshot pixel dimensions (handles portrait-locked screens and dialog windows).
+  local actual_dims
+  actual_dims="$(python3 - "$out_dir/${tag}.png" "$sw" "$sh" <<'PY'
+import struct, sys
+try:
+    with open(sys.argv[1], "rb") as f:
+        sig = f.read(24)
+    w, h = struct.unpack(">II", sig[16:24])
+    print(w, h)
+except Exception:
+    print(sys.argv[2], sys.argv[3])
+PY
+)"
+  read -r aw ah <<< "$actual_dims"
+
   checks=$((checks + 1))
-  if python3 "$script_dir/check-dump.py" "$xml" "$sw" "$sh" "$dpi"; then
-    echo "PASS  $tag"
+  if python3 "$script_dir/check-dump.py" "$xml" "$aw" "$ah" "$dpi"; then
+    echo "PASS  $tag (${aw}x${ah})"
   else
-    echo "FAIL  $tag"
+    echo "FAIL  $tag (${aw}x${ah})"
     fails=$((fails + 1))
   fi
 }

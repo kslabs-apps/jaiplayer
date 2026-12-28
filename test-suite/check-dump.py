@@ -31,6 +31,14 @@ def overlap_area(a, b):
     return ix * iy
 
 
+def clip_rect(a, b):
+    x1, y1 = max(a[0], b[0]), max(a[1], b[1])
+    x2, y2 = min(a[2], b[2]), min(a[3], b[3])
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return (x1, y1, x2, y2)
+
+
 def main():
     if len(sys.argv) < 5:
         print(
@@ -52,39 +60,46 @@ def main():
     errors = []
     clickables = []
 
-    for node in root.iter("node"):
-        pkg = node.attrib.get("package", "")
-        if pkg and not pkg.startswith("com.ks.jaiplayer"):
-            continue
-        if node.attrib.get("clickable") != "true":
-            continue
-        if node.attrib.get("enabled") == "false":
-            continue
+    def walk(node, clip):
         bounds = parse_bounds(node.attrib.get("bounds", ""))
-        if not bounds:
-            continue
-        label = (
-            node.attrib.get("content-desc")
-            or node.attrib.get("text")
-            or node.attrib.get("resource-id")
-            or node.attrib.get("class", "node")
-        )
-        x1, y1, x2, y2 = bounds
-        w, h = x2 - x1, y2 - y1
+        pkg = node.attrib.get("package", "")
+        in_app = (not pkg) or pkg.startswith("com.ks.jaiplayer")
+        is_scrollable = node.attrib.get("scrollable") == "true"
+        next_clip = clip
+        if is_scrollable and bounds:
+            next_clip = clip_rect(clip, bounds) if clip else bounds
 
-        # Off-screen or under system bars
-        if x1 < -2 or y1 < -2 or x2 > sw + 2 or y2 > sh + 2:
-            errors.append(f"CLIPPED: {label!r} {bounds} outside {sw}x{sh}")
-        if top_inset > 0 and y1 < top_inset - 2 and y2 <= top_inset + 4:
-            errors.append(f"UNDER_TOP_BAR: {label!r} {bounds} top_inset={top_inset}")
-        if bottom_inset > 0 and y2 > sh - bottom_inset + 2 and y1 >= sh - bottom_inset - 4:
-            errors.append(f"UNDER_BOTTOM_BAR: {label!r} {bounds} bottom_inset={bottom_inset}")
+        if in_app and node.attrib.get("clickable") == "true" and node.attrib.get("enabled") != "false" and bounds:
+            # Check effective visible bounds inside any scrollable ancestor viewport.
+            eff = clip_rect(bounds, clip) if clip else bounds
+            if eff is not None:
+                label = (
+                    node.attrib.get("content-desc")
+                    or node.attrib.get("text")
+                    or node.attrib.get("resource-id")
+                    or node.attrib.get("class", "node")
+                )
+                x1, y1, x2, y2 = eff
+                w, h = x2 - x1, y2 - y1
+                # Full (unclipped) target height/width is verified for touch target size unless clipped by screen edge.
+                raw_w, raw_h = bounds[2] - bounds[0], bounds[3] - bounds[1]
 
-        # Minimum touch target (48 dp)
-        if w < min_px or h < min_px:
-            errors.append(f"SMALL_TARGET: {label!r} {w}x{h}px < {min_px}px (48dp @ {dpi}dpi)")
+                if x1 < -2 or y1 < -2 or x2 > sw + 2 or y2 > sh + 2:
+                    errors.append(f"CLIPPED: {label!r} {eff} outside {sw}x{sh}")
+                if top_inset > 0 and y1 < top_inset - 2 and y2 <= top_inset + 4:
+                    errors.append(f"UNDER_TOP_BAR: {label!r} {eff} top_inset={top_inset}")
+                if bottom_inset > 0 and y2 > sh - bottom_inset + 2 and y1 >= sh - bottom_inset - 4:
+                    errors.append(f"UNDER_BOTTOM_BAR: {label!r} {eff} bottom_inset={bottom_inset}")
 
-        clickables.append((label, bounds, w * h))
+                if raw_w < min_px or raw_h < min_px:
+                    errors.append(f"SMALL_TARGET: {label!r} {raw_w}x{raw_h}px < {min_px}px (48dp @ {dpi}dpi)")
+
+                clickables.append((label, eff, w * h))
+
+        for child in node:
+            walk(child, next_clip)
+
+    walk(root, None)
 
     # Pairwise overlap check (skip parent/child containment)
     for i in range(len(clickables)):
