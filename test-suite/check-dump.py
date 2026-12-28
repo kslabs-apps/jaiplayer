@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Validate an Android uiautomator dump XML for responsive layout rules.
+
+Checks:
+- No interactive node extends outside the screen or under top/bottom system bars.
+- No two distinct clickable sibling nodes overlap significantly.
+- Every clickable app node is at least 48 dp tall/wide (allow 2 px rounding tolerance).
+"""
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+BOUNDS_RE = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+
+
+def parse_bounds(s: str):
+    m = BOUNDS_RE.fullmatch(s or "")
+    if not m:
+        return None
+    x1, y1, x2, y2 = map(int, m.groups())
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return (x1, y1, x2, y2)
+
+
+def overlap_area(a, b):
+    ix = min(a[2], b[2]) - max(a[0], b[0])
+    iy = min(a[3], b[3]) - max(a[1], b[1])
+    if ix <= 0 or iy <= 0:
+        return 0
+    return ix * iy
+
+
+def main():
+    if len(sys.argv) < 5:
+        print(
+            "usage: check-dump.py <dump.xml> <screen_w> <screen_h> <density_dpi> [top_inset_px] [bottom_inset_px]",
+            file=sys.stderr,
+        )
+        return 2
+
+    path = sys.argv[1]
+    sw = int(sys.argv[2])
+    sh = int(sys.argv[3])
+    dpi = int(sys.argv[4])
+    top_inset = int(sys.argv[5]) if len(sys.argv) > 5 else 0
+    bottom_inset = int(sys.argv[6]) if len(sys.argv) > 6 else 0
+    min_px = max(1, int(round(48.0 * dpi / 160.0)) - 2)
+
+    tree = ET.parse(path)
+    root = tree.getroot()
+    errors = []
+    clickables = []
+
+    for node in root.iter("node"):
+        pkg = node.attrib.get("package", "")
+        if pkg and not pkg.startswith("com.ks.jaiplayer"):
+            continue
+        if node.attrib.get("clickable") != "true":
+            continue
+        if node.attrib.get("enabled") == "false":
+            continue
+        bounds = parse_bounds(node.attrib.get("bounds", ""))
+        if not bounds:
+            continue
+        label = (
+            node.attrib.get("content-desc")
+            or node.attrib.get("text")
+            or node.attrib.get("resource-id")
+            or node.attrib.get("class", "node")
+        )
+        x1, y1, x2, y2 = bounds
+        w, h = x2 - x1, y2 - y1
+
+        # Off-screen or under system bars
+        if x1 < -2 or y1 < -2 or x2 > sw + 2 or y2 > sh + 2:
+            errors.append(f"CLIPPED: {label!r} {bounds} outside {sw}x{sh}")
+        if top_inset > 0 and y1 < top_inset - 2 and y2 <= top_inset + 4:
+            errors.append(f"UNDER_TOP_BAR: {label!r} {bounds} top_inset={top_inset}")
+        if bottom_inset > 0 and y2 > sh - bottom_inset + 2 and y1 >= sh - bottom_inset - 4:
+            errors.append(f"UNDER_BOTTOM_BAR: {label!r} {bounds} bottom_inset={bottom_inset}")
+
+        # Minimum touch target (48 dp)
+        if w < min_px or h < min_px:
+            errors.append(f"SMALL_TARGET: {label!r} {w}x{h}px < {min_px}px (48dp @ {dpi}dpi)")
+
+        clickables.append((label, bounds, w * h))
+
+    # Pairwise overlap check (skip parent/child containment)
+    for i in range(len(clickables)):
+        la, a, area_a = clickables[i]
+        for j in range(i + 1, len(clickables)):
+            lb, b, area_b = clickables[j]
+            ov = overlap_area(a, b)
+            if ov <= 0:
+                continue
+            smallest = min(area_a, area_b)
+            # Containment (e.g. inner icon inside clickable container) is allowed.
+            if ov >= 0.85 * smallest:
+                continue
+            if ov >= 0.15 * smallest:
+                errors.append(f"OVERLAP: {la!r} {a} overlaps {lb!r} {b} ({ov}px^2)")
+
+    if errors:
+        for e in errors:
+            print(f"FAIL  {e}")
+        return 1
+    print(f"PASS  {len(clickables)} interactive nodes checked ({sw}x{sh} @ {dpi}dpi)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
