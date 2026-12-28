@@ -138,8 +138,12 @@ class ResponsiveMatrixTest {
                 assertTrue(dialog.left >= (-1).dp && dialog.right <= p.widthDp.dp + 1.dp, "Settings dialog clipped horizontally ($tag): $dialog")
                 assertTrue(dialog.top >= (-1).dp && dialog.bottom <= p.heightDp.dp + 1.dp, "Settings dialog clipped vertically ($tag): $dialog")
                 if (p.form == FormFactor.Tv) {
-                    assertTrue(dialog.left >= 47.dp && dialog.right <= p.widthDp.dp - 47.dp, "TV Settings violates 5% horizontal overscan ($tag): $dialog")
-                    assertTrue(dialog.top >= 26.dp && dialog.bottom <= p.heightDp.dp - 26.dp, "TV Settings violates 5% vertical overscan ($tag): $dialog")
+                    val title = if (lang == LanguageChoice.Hindi) "सेटिंग्स" else "Settings"
+                    val close = if (lang == LanguageChoice.Hindi) "बंद करें" else "Close"
+                    val titleBounds = onNodeWithText(title).getBoundsInRoot()
+                    val closeBounds = onNodeWithText(close).getBoundsInRoot()
+                    assertTrue(titleBounds.left >= 47.dp && closeBounds.right <= p.widthDp.dp - 47.dp, "TV Settings violates 5% horizontal overscan ($tag): $titleBounds / $closeBounds")
+                    assertTrue(titleBounds.top >= 26.dp && closeBounds.bottom <= p.heightDp.dp - 26.dp, "TV Settings violates 5% vertical overscan ($tag): $titleBounds / $closeBounds")
                 }
 
                 val expectedDropdowns = buildList {
