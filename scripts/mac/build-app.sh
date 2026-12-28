@@ -52,6 +52,31 @@ fi
 # Delete stale Compose jlink runtime folders before packaging.
 rm -rf desktop/mac/build/compose/tmp/main/runtime desktop/mac/build/compose/tmp/main-release/runtime
 
+# Resolve ANDROID_HOME portably so Gradle finds the Android SDK in own-computer releases.
+if [ -z "${ANDROID_HOME:-}" ]; then
+  if [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "$ANDROID_SDK_ROOT" ]; then
+    ANDROID_HOME="$ANDROID_SDK_ROOT"
+  else
+    for sdk_cand in \
+      "$HOME/Library/Android/sdk" \
+      "/Users/Shared/Android/sdk" \
+      "/opt/homebrew/share/android-commandlinetools"
+    do
+      if [ -d "$sdk_cand" ]; then
+        ANDROID_HOME="$sdk_cand"
+        break
+      fi
+    done
+  fi
+fi
+
+if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "$ANDROID_HOME" ]; then
+  echo "ERROR: Android SDK not found. Set ANDROID_HOME or install the Android SDK at \$HOME/Library/Android/sdk." >&2
+  exit 1
+fi
+
+export ANDROID_HOME
+export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 JAVA_HOME="$TEMURIN_HOME" KS_BUILD_JAVA_HOME="$TEMURIN_HOME" \
   ./gradlew --no-daemon "$TASK" \
     -PversionName="$VERSION" \

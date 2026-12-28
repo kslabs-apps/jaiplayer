@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD_APP = ROOT / "scripts" / "mac" / "build-app.sh"
 MATRIX_SH = ROOT / "test-suite" / "responsive-matrix.sh"
 REAL_MEDIA_SH = ROOT / "test-suite" / "real-media-check.sh"
+TV_CRAWL_SH = ROOT / "scripts" / "jaiplayer-tv-crawl.sh"
 
 
 def _make_exec(path: Path, text: str) -> None:
@@ -29,8 +30,11 @@ class ScriptsTest(unittest.TestCase):
             wrapper.parent.mkdir(parents=True)
             shutil.copy2(BUILD_APP, wrapper)
             log_file = tmp / "gradle.args"
-            _make_exec(tmp / "gradlew", f'#!/bin/sh\nprintf "%s\\n" "$@" > "{log_file}"\nprintf "JAVA_HOME=%s\\nKS_BUILD_JAVA_HOME=%s\\n" "$JAVA_HOME" "$KS_BUILD_JAVA_HOME" >> "{log_file}"\n')
+            _make_exec(tmp / "gradlew", f'#!/bin/sh\nprintf "%s\\n" "$@" > "{log_file}"\nprintf "JAVA_HOME=%s\\nKS_BUILD_JAVA_HOME=%s\\nANDROID_HOME=%s\\nANDROID_SDK_ROOT=%s\\n" "$JAVA_HOME" "$KS_BUILD_JAVA_HOME" "$ANDROID_HOME" "$ANDROID_SDK_ROOT" >> "{log_file}"\n')
 
+            fake_home = tmp / "home"
+            fake_sdk = fake_home / "Library" / "Android" / "sdk"
+            fake_sdk.mkdir(parents=True)
             fake_jdk = tmp / "temurin-17"
             _make_exec(fake_jdk / "bin" / "java", '#!/bin/sh\necho \'openjdk version "17.0.14"\' >&2\necho \'OpenJDK Runtime Environment Temurin-17.0.14+7\' >&2\n')
             (fake_jdk / "lib").mkdir(parents=True, exist_ok=True)
@@ -43,7 +47,10 @@ class ScriptsTest(unittest.TestCase):
             (stale2 / "marker").write_text("old")
 
             env = os.environ.copy()
+            env["HOME"] = str(fake_home)
             env["KS_TEMURIN_17_HOME"] = str(fake_jdk)
+            env.pop("ANDROID_HOME", None)
+            env.pop("ANDROID_SDK_ROOT", None)
             r = subprocess.run(["sh", str(wrapper), ":desktop:mac:appCdsRelease", "1.19.0", "prod"], cwd=tmp, env=env, text=True, capture_output=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertFalse(stale1.exists(), "main/runtime should be deleted before gradle runs")
@@ -54,6 +61,8 @@ class ScriptsTest(unittest.TestCase):
             self.assertIn(f"-Porg.gradle.java.installations.paths={fake_jdk}", args)
             self.assertIn(f"JAVA_HOME={fake_jdk}", args)
             self.assertIn(f"KS_BUILD_JAVA_HOME={fake_jdk}", args)
+            self.assertIn(f"ANDROID_HOME={fake_sdk}", args)
+            self.assertIn(f"ANDROID_SDK_ROOT={fake_sdk}", args)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -113,6 +122,116 @@ class ScriptsTest(unittest.TestCase):
             )
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(r.stdout.strip().endswith(".mp4"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_build_app_preserves_android_home_and_rejects_missing_sdk(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jai-android-home-"))
+        try:
+            wrapper = tmp / "scripts" / "mac" / "build-app.sh"
+            wrapper.parent.mkdir(parents=True)
+            shutil.copy2(BUILD_APP, wrapper)
+            log_file = tmp / "gradle.args"
+            _make_exec(tmp / "gradlew", f'#!/bin/sh\nprintf "ANDROID_HOME=%s\\nANDROID_SDK_ROOT=%s\\n" "$ANDROID_HOME" "$ANDROID_SDK_ROOT" > "{log_file}"\n')
+            fake_jdk = tmp / "temurin-17"
+            _make_exec(fake_jdk / "bin" / "java", '#!/bin/sh\necho \'openjdk version "17.0.14"\' >&2\necho \'OpenJDK Runtime Environment Temurin-17.0.14+7\' >&2\n')
+            (fake_jdk / "lib").mkdir(parents=True, exist_ok=True)
+            custom_sdk = tmp / "custom-sdk"
+            custom_sdk.mkdir()
+
+            env = os.environ.copy()
+            env["HOME"] = str(tmp / "empty-home")
+            env["KS_TEMURIN_17_HOME"] = str(fake_jdk)
+            env["ANDROID_HOME"] = str(custom_sdk)
+            env.pop("ANDROID_SDK_ROOT", None)
+            r = subprocess.run(["sh", str(wrapper), ":desktop:mac:appCdsRelease", "1.19.0", "prod"], cwd=tmp, env=env, text=True, capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            logged = log_file.read_text()
+            self.assertIn(f"ANDROID_HOME={custom_sdk}", logged)
+            self.assertIn(f"ANDROID_SDK_ROOT={custom_sdk}", logged)
+
+            log_file.unlink(missing_ok=True)
+            env["ANDROID_HOME"] = str(tmp / "missing-sdk")
+            r_bad = subprocess.run(["sh", str(wrapper), ":desktop:mac:appCdsRelease", "1.19.0", "prod"], cwd=tmp, env=env, text=True, capture_output=True)
+            self.assertNotEqual(r_bad.returncode, 0)
+            self.assertIn("Android SDK not found", r_bad.stderr)
+            self.assertFalse(log_file.exists())
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def _run_crawl_bash(self, tmp: Path, snippet: str) -> subprocess.CompletedProcess:
+        mock_lib = tmp / "crawl-lib.sh"
+        mock_lib.write_text(
+            "A() { :; }\n"
+            "guard_focus() { :; }\n"
+            "FAILS=0\n"
+        )
+        out_dir = tmp / "out"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "findings.tsv").write_text("")
+        env = os.environ.copy()
+        env["ADB_SERIAL"] = "mock"
+        env["OUT"] = str(out_dir)
+        env["LANG_CODE"] = "en"
+        env["CRAWL_LIB"] = str(mock_lib)
+        return subprocess.run(
+            ["bash", "-c", f'source "{TV_CRAWL_SH}"\n{snippet}'],
+            env=env,
+            text=True,
+            capture_output=True,
+        )
+
+    def test_tv_crawl_focused_from_xml_reads_descendants(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jai-crawl-focus-"))
+        try:
+            xml = tmp / "focus.xml"
+            xml.write_text(
+                '<hierarchy>'
+                '<node class="android.view.View" focused="true" text="" content-desc="" bounds="[10,20][300,80]">'
+                '<node class="android.widget.TextView" text="Check for updates" content-desc="" bounds="[20,30][280,70]"/>'
+                '<node class="android.widget.ImageView" text="" content-desc="Settings" bounds="[280,30][295,70]"/>'
+                '</node>'
+                '</hierarchy>'
+            )
+            r = self._run_crawl_bash(tmp, f'focused_from_xml "{xml}"')
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("Check for updates", r.stdout)
+            self.assertIn("Settings", r.stdout)
+            self.assertIn("[10,20][300,80]", r.stdout)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_tv_crawl_require_focus_to_fails_and_logs_missing_step(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jai-crawl-req-"))
+        try:
+            r = self._run_crawl_bash(
+                tmp,
+                'focused() { echo "Home [0,0][100,100]"; }\n'
+                'k() { :; }\n'
+                'if require_focus_to settings-close DOWN 2 "close" "बंद करें"; then exit 99; fi\n'
+                'echo "FAILS=$FAILS"\n',
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("FAILS=1", r.stdout)
+            findings = (tmp / "out" / "findings.tsv").read_text()
+            self.assertIn("MISSING_STEP\tsettings-close", findings)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_tv_crawl_verify_required_shots(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jai-crawl-shots-"))
+        try:
+            r_miss = self._run_crawl_bash(tmp, "verify_required_shots")
+            self.assertNotEqual(r_miss.returncode, 0)
+            findings = (tmp / "out" / "findings.tsv").read_text()
+            for name in ("home", "settings-close", "settings-check-1", "open-file", "player"):
+                self.assertIn(f"MISSING_SHOT\t{name}", findings)
+
+            out_dir = tmp / "out"
+            for name in ("home", "settings-close", "settings-check-1", "open-file", "player"):
+                (out_dir / f"{name}.png").write_bytes(b"pngdata")
+            r_ok = self._run_crawl_bash(tmp, "verify_required_shots")
+            self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

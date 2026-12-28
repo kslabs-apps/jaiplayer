@@ -130,6 +130,49 @@ class CheckDumpTest(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("CLIPPED", r.stdout)
 
+    def test_vertically_clamped_row_in_scrollable_does_not_fail_small_target(self):
+        self._dims = ("1080", "2400", "420")
+        xml = (
+            '<hierarchy rotation="0">'
+            '<node package="com.ks.jaiplayer.dev" scrollable="true" bounds="[80,200][1000,1200]">'
+            '<node package="com.ks.jaiplayer.dev" clickable="true" enabled="true" '
+            'text="BottomCutRow" bounds="[100,1150][980,1200]"/>'
+            '<node package="com.ks.jaiplayer.dev" clickable="true" enabled="true" '
+            'text="TopCutRow" bounds="[100,200][980,240]"/>'
+            '</node>'
+            '</hierarchy>'
+        )
+        r = self._run(xml)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_unclipped_small_row_inside_scrollable_still_fails(self):
+        self._dims = ("1080", "2400", "420")
+        xml = (
+            '<hierarchy rotation="0">'
+            '<node package="com.ks.jaiplayer.dev" scrollable="true" bounds="[80,200][1000,1200]">'
+            '<node package="com.ks.jaiplayer.dev" clickable="true" enabled="true" '
+            'text="MiddleTiny" bounds="[100,600][980,660]"/>'
+            '</node>'
+            '</hierarchy>'
+        )
+        r = self._run(xml)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("SMALL_TARGET", r.stdout)
+
+    def test_edge_clipped_narrow_row_inside_scrollable_still_fails(self):
+        self._dims = ("1080", "2400", "420")
+        xml = (
+            '<hierarchy rotation="0">'
+            '<node package="com.ks.jaiplayer.dev" scrollable="true" bounds="[80,200][1000,1200]">'
+            '<node package="com.ks.jaiplayer.dev" clickable="true" enabled="true" '
+            'text="NarrowCut" bounds="[100,1150][180,1200]"/>'
+            '</node>'
+            '</hierarchy>'
+        )
+        r = self._run(xml)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("SMALL_TARGET", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

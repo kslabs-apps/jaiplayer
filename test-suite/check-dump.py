@@ -112,7 +112,8 @@ def main():
                 if bottom_inset > 0 and y2 > sh - bottom_inset + 2 and y1 >= sh - bottom_inset - 4:
                     errors.append(f"UNDER_BOTTOM_BAR: {label!r} {eff} bottom_inset={bottom_inset}")
 
-                if raw_w < min_px or raw_h < min_px:
+                clipped_vertically = clip is not None and (bounds[1] <= clip[1] + 2 or bounds[3] >= clip[3] - 2)
+                if raw_w < min_px or (not clipped_vertically and raw_h < min_px):
                     errors.append(f"SMALL_TARGET: {label!r} {raw_w}x{raw_h}px < {min_px}px (48dp @ {dpi}dpi)")
 
                 clickables.append((label, eff, w * h))
