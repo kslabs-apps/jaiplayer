@@ -1,0 +1,77 @@
+{
+  "app": "jaiplayer",
+  "repo": "kslabs-apps/jaiplayer",
+  "renamedFrom": "KS JaiPlayer",
+  "submodules": true,
+  "cargo": {
+    "lock": "ks-utility/rust/Cargo.lock",
+    "manifest": "ks-utility/rust/Cargo.toml",
+    "cleanOwn": false
+  },
+  "gradle": { "isolatedHome": true },
+  "files": {
+    "mac": {
+      "prod": "jaiplayer-v{version}-macos-arm64.dmg",
+      "dev": "jaiplayer-dev-{version}-macos-arm64.dmg"
+    },
+    "windows": {
+      "prod": "jaiplayer-v{version}-windows-x64.msi",
+      "dev": "jaiplayer-dev-{version}-windows-x64.msi"
+    }
+  },
+  "mac": {
+    "bundle": {
+      "prod": "desktop/mac/build/compose/binaries/main-release/app/JaiPlayer.app",
+      "dev": "desktop/mac/build/compose/binaries/main/app/JaiPlayer DEV.app"
+    },
+    "installed": "/Applications/JaiPlayer.app"
+  },
+  "steps": {
+    "compile": [
+      {
+        "run": ["./gradlew", "--no-daemon", ":desktop:mac:createReleaseDistributable", "-PversionName={version}", "-PksVariant=prod"],
+        "platform": "mac",
+        "variant": "prod"
+      },
+      {
+        "run": ["./gradlew", "--no-daemon", ":desktop:mac:createDistributable", "-PversionName={version}", "-PksVariant=dev"],
+        "platform": "mac",
+        "variant": "dev"
+      },
+      {
+        "run": ["./gradlew.bat", "--no-daemon", ":desktop:windows:packageReleaseMsi", "-PversionName={version}", "-PksVariant=prod"],
+        "platform": "windows",
+        "variant": "prod"
+      },
+      {
+        "run": ["./gradlew.bat", "--no-daemon", ":desktop:windows:createDistributable", "-PversionName={version}", "-PksVariant=dev"],
+        "platform": "windows",
+        "variant": "dev"
+      }
+    ],
+    "mac.package": [
+      {
+        "run": ["./gradlew", "--no-daemon", ":desktop:mac:packageReleaseDmg", "-PversionName={version}", "-PksVariant=prod"],
+        "variant": "prod"
+      },
+      {
+        "run": ["sh", "-c", "cp desktop/mac/build/compose/binaries/main-release/dmg/*.dmg \"$1\"", "_", "{file}"],
+        "variant": "prod"
+      },
+      {
+        "run": ["./gradlew", "--no-daemon", ":desktop:mac:packageDmg", "-PversionName={version}", "-PksVariant=dev"],
+        "variant": "dev"
+      },
+      {
+        "run": ["sh", "-c", "cp desktop/mac/build/compose/binaries/main/dmg/*.dmg \"$1\"", "_", "{file}"],
+        "variant": "dev"
+      }
+    ],
+    "windows.package": [
+      {
+        "run": ["sh", "-c", "cp desktop/windows/build/compose/binaries/main-release/msi/*.msi \"$1\"", "_", "{file}"],
+        "variant": "prod"
+      }
+    ]
+  }
+}
