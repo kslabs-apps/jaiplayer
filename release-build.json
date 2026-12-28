@@ -29,12 +29,12 @@
   "steps": {
     "compile": [
       {
-        "run": ["./gradlew", "--no-daemon", ":desktop:mac:createReleaseDistributable", "-PversionName={version}", "-PksVariant=prod"],
+        "run": ["./gradlew", "--no-daemon", ":desktop:mac:appCdsRelease", "-PversionName={version}", "-PksVariant=prod"],
         "platform": "mac",
         "variant": "prod"
       },
       {
-        "run": ["./gradlew", "--no-daemon", ":desktop:mac:createDistributable", "-PversionName={version}", "-PksVariant=dev"],
+        "run": ["./gradlew", "--no-daemon", ":desktop:mac:appCds", "-PversionName={version}", "-PksVariant=dev"],
         "platform": "mac",
         "variant": "dev"
       },
@@ -44,34 +44,21 @@
         "variant": "prod"
       },
       {
-        "run": ["./gradlew.bat", "--no-daemon", ":desktop:windows:createDistributable", "-PversionName={version}", "-PksVariant=dev"],
+        "run": ["./gradlew.bat", "--no-daemon", ":desktop:windows:packageMsi", "-PversionName={version}", "-PksVariant=dev"],
         "platform": "windows",
         "variant": "dev"
       }
     ],
+    "mac.sign": [
+      { "run": ["sh", "scripts/mac/sign-app.sh", "{bundle}", "{identity}", "scripts/mac/entitlements.plist"], "rehearse": true },
+      { "run": ["sh", "scripts/mac/verify-signed.sh", "{bundle}", "{identity}"], "rehearse": true }
+    ],
     "mac.package": [
-      {
-        "run": ["./gradlew", "--no-daemon", ":desktop:mac:packageReleaseDmg", "-PversionName={version}", "-PksVariant=prod"],
-        "variant": "prod"
-      },
-      {
-        "run": ["sh", "-c", "cp desktop/mac/build/compose/binaries/main-release/dmg/*.dmg \"$1\"", "_", "{file}"],
-        "variant": "prod"
-      },
-      {
-        "run": ["./gradlew", "--no-daemon", ":desktop:mac:packageDmg", "-PversionName={version}", "-PksVariant=dev"],
-        "variant": "dev"
-      },
-      {
-        "run": ["sh", "-c", "cp desktop/mac/build/compose/binaries/main/dmg/*.dmg \"$1\"", "_", "{file}"],
-        "variant": "dev"
-      }
+      { "run": ["sh", "scripts/mac/make-dmg.sh", "{bundle}", "{file}"] }
     ],
     "windows.package": [
-      {
-        "run": ["sh", "-c", "cp desktop/windows/build/compose/binaries/main-release/msi/*.msi \"$1\"", "_", "{file}"],
-        "variant": "prod"
-      }
+      { "run": ["sh", "-c", "cp desktop/windows/build/compose/binaries/main-release/msi/*.msi \"$1\"", "_", "{file}"], "variant": "prod" },
+      { "run": ["sh", "-c", "cp desktop/windows/build/compose/binaries/main/msi/*.msi \"$1\"", "_", "{file}"], "variant": "dev" }
     ]
   }
 }
