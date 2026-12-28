@@ -21,6 +21,7 @@ adb_s() { adb -s "$serial" "$@"; }
 
 cleanup() {
   adb_s shell cmd locale set-app-locales "$pkg" --locales "" >/dev/null 2>&1 || true
+  adb_s shell wm user-rotation free >/dev/null 2>&1 || true
   adb_s shell wm size reset >/dev/null 2>&1 || true
   adb_s shell wm density reset >/dev/null 2>&1 || true
   adb_s shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
@@ -43,7 +44,7 @@ fails=0
 checks=0
 
 capture_and_check() {
-  local tag="$1" sw="$2" sh="$3" dpi="$4"
+  local tag="$1" sw="$2" sh="$3" dpi="$4" expect_landscape="${5:-0}"
   local xml="$out_dir/${tag}.xml"
   adb_s shell uiautomator dump /sdcard/jai-dump.xml >/dev/null 2>&1
   adb_s pull /sdcard/jai-dump.xml "$xml" >/dev/null 2>&1
@@ -65,8 +66,13 @@ PY
 )"
   read -r aw ah <<< "$actual_dims"
 
+  local extra=()
+  if [[ "$expect_landscape" == "1" ]]; then
+    extra+=(--expect-landscape)
+  fi
+
   checks=$((checks + 1))
-  if python3 "$script_dir/check-dump.py" "$xml" "$aw" "$ah" "$dpi"; then
+  if python3 "$script_dir/check-dump.py" "${extra[@]}" "$xml" "$aw" "$ah" "$dpi"; then
     echo "PASS  $tag (${aw}x${ah})"
   else
     echo "FAIL  $tag (${aw}x${ah})"
@@ -94,29 +100,38 @@ PY
 run_profile() {
   local name="$1" w="$2" h="$3" dpi="$4" font_scale="$5" rot="$6" lang="$7"
   local sw="$w" sh="$h"
+  local expect_landscape=0
   if [[ "$rot" == "1" ]]; then
     sw="$h"
     sh="$w"
+    expect_landscape=1
+    adb_s shell wm size "${w}x${h}"
+    adb_s shell wm density "$dpi"
+    adb_s shell settings put system accelerometer_rotation 0
+    adb_s shell settings put system user_rotation 1
+    adb_s shell wm user-rotation lock 1 >/dev/null 2>&1 || true
+  else
+    adb_s shell wm size "${w}x${h}"
+    adb_s shell wm density "$dpi"
+    adb_s shell settings put system accelerometer_rotation 0
+    adb_s shell settings put system user_rotation 0
+    adb_s shell wm user-rotation lock 0 >/dev/null 2>&1 || true
   fi
-  adb_s shell wm size "${w}x${h}"
-  adb_s shell wm density "$dpi"
   adb_s shell settings put system font_scale "$font_scale"
-  adb_s shell settings put system accelerometer_rotation 0
-  adb_s shell settings put system user_rotation "$rot"
   adb_s shell cmd locale set-app-locales "$pkg" --locales "$lang" >/dev/null 2>&1 || true
   adb_s shell am force-stop "$pkg" >/dev/null 2>&1 || true
   adb_s shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
   sleep 2
 
   local tag="${name}-${lang}-fs${font_scale}-r${rot}-home"
-  capture_and_check "$tag" "$sw" "$sh" "$dpi"
+  capture_and_check "$tag" "$sw" "$sh" "$dpi" "$expect_landscape"
 
   local coords
   if coords="$(open_settings_if_present "$out_dir/${tag}.xml")"; then
     read -r sx sy <<< "$coords"
     adb_s shell input tap "$sx" "$sy"
     sleep 1
-    capture_and_check "${name}-${lang}-fs${font_scale}-r${rot}-settings" "$sw" "$sh" "$dpi"
+    capture_and_check "${name}-${lang}-fs${font_scale}-r${rot}-settings" "$sw" "$sh" "$dpi" "$expect_landscape"
     adb_s shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   fi
 }

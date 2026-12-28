@@ -40,23 +40,38 @@ def clip_rect(a, b):
 
 
 def main():
-    if len(sys.argv) < 5:
+    args = sys.argv[1:]
+    expect_landscape = False
+    if "--expect-landscape" in args:
+        expect_landscape = True
+        args = [a for a in args if a != "--expect-landscape"]
+
+    if len(args) < 4:
         print(
-            "usage: check-dump.py <dump.xml> <screen_w> <screen_h> <density_dpi> [top_inset_px] [bottom_inset_px]",
+            "usage: check-dump.py [--expect-landscape] <dump.xml> <screen_w> <screen_h> <density_dpi> [top_inset_px] [bottom_inset_px]",
             file=sys.stderr,
         )
         return 2
 
-    path = sys.argv[1]
-    sw = int(sys.argv[2])
-    sh = int(sys.argv[3])
-    dpi = int(sys.argv[4])
-    top_inset = int(sys.argv[5]) if len(sys.argv) > 5 else 0
-    bottom_inset = int(sys.argv[6]) if len(sys.argv) > 6 else 0
+    path = args[0]
+    sw = int(args[1])
+    sh = int(args[2])
+    dpi = int(args[3])
+    top_inset = int(args[4]) if len(args) > 4 else 0
+    bottom_inset = int(args[5]) if len(args) > 5 else 0
     min_px = max(1, int(round(48.0 * dpi / 160.0)) - 2)
+
+    if expect_landscape and sw <= sh:
+        print(f"FAIL  NOT_LANDSCAPE: expected width > height, got {sw}x{sh}")
+        return 1
 
     tree = ET.parse(path)
     root = tree.getroot()
+    if expect_landscape:
+        rot = root.attrib.get("rotation")
+        if rot == "0" or rot == "2":
+            print(f"FAIL  NOT_LANDSCAPE: hierarchy rotation={rot!r} ({sw}x{sh})")
+            return 1
     errors = []
     clickables = []
 
