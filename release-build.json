@@ -29,12 +29,12 @@
   "steps": {
     "compile": [
       {
-        "run": ["./gradlew", "--no-daemon", ":desktop:mac:appCdsRelease", "-PversionName={version}", "-PksVariant=prod"],
+        "run": ["sh", "scripts/mac/build-app.sh", ":desktop:mac:appCdsRelease", "{version}", "prod"],
         "platform": "mac",
         "variant": "prod"
       },
       {
-        "run": ["./gradlew", "--no-daemon", ":desktop:mac:appCds", "-PversionName={version}", "-PksVariant=dev"],
+        "run": ["sh", "scripts/mac/build-app.sh", ":desktop:mac:appCds", "{version}", "dev"],
         "platform": "mac",
         "variant": "dev"
       },

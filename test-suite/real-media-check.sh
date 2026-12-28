@@ -96,7 +96,7 @@ pick_first() {
     args+=(-iname "*.$ext")
     first=0
   done
-  find "$dir" -maxdepth 3 -type f \( "${args[@]}" \) 2>/dev/null | head -1
+  find "$dir" -maxdepth 3 -type f \( "${args[@]}" \) -print -quit 2>/dev/null || true
 }
 
 if [[ -d "$media_root/Movies" ]]; then
@@ -108,7 +108,7 @@ if [[ -d "$media_root/TV Shows" ]]; then
   if [[ -n "$tv" ]]; then play_check "media-readonly: TV Shows (1st item)" "$tv" 20; else skip "media-readonly: TV Shows" "no episode found"; fi
 fi
 if [[ -d "$media_root/Songs" ]]; then
-  song="$(pick_first "$media_root/Songs" mp3 m4a flac ogg opus wav)"
+  song="$(pick_first "$media_root/Songs" mp3 m4a flac ogg opus wav mkv mp4)"
   if [[ -n "$song" ]]; then play_check "media-readonly: Songs (1st item)" "$song" 15; else skip "media-readonly: Songs" "no song found"; fi
 fi
 

@@ -27,16 +27,67 @@ for n in ET.parse(sys.argv[1]).getroot().iter("node"):
 P
 }
 
-# crawl_pass: Home, Settings (every row, Check for updates pressed twice), Open file with the test file, the player. D-pad only.
+# focus_matches PATTERN...: returns 0 if any focused node text or content-desc matches a case-insensitive substring.
+focus_matches() {
+  local current
+  current="$(focused)"
+  python3 -I - "$current" "$@" <<'P'
+import sys
+cur = sys.argv[1].lower()
+for pat in sys.argv[2:]:
+    if pat.lower() in cur:
+        sys.exit(0)
+sys.exit(1)
+P
+}
+
+# focus_to KEY MAX_STEPS PATTERN...: moves focus with KEY until a focused node matches PATTERN (never relies on fixed press counts).
+focus_to() {
+  local key="$1" max="$2"; shift 2
+  local i=0
+  while [ "$i" -lt "$max" ]; do
+    if focus_matches "$@"; then return 0; fi
+    k "$key"
+    i=$((i + 1))
+  done
+  focus_matches "$@"
+}
+
+# crawl_pass: Home, Settings (walk every row until Close, Check for updates pressed twice), Open file with the test file, the player. D-pad only.
 # The test file is /sdcard/Movies/aiDevTest/jp-test-clip.mp4 (aiDevTest only). Leaves the app on Home.
 crawl_pass() {
-  A shell am force-stop $PKG; A shell am start -n $ACTIVITY >/dev/null; sleep 3; shot home
-  k DOWN; shot home-open-series; k DOWN DOWN; shot home-recent; k UP UP UP UP UP; shot home-settings-focus
+  A shell am force-stop $PKG; A shell am start -W -n $ACTIVITY >/dev/null; sleep 3; shot home
+  if focus_to DOWN 6 "open series" "सीरीज़"; then shot home-open-series; fi
+  if focus_to UP 8 "settings" "सेटिंग्स"; then shot home-settings-focus; fi
   k CENTER; sleep 1; shot settings
-  for i in 1 2 3 4 5 6 7 8 9; do k DOWN; shot settings-$i; done
-  k UP; k CENTER; sleep 1; shot settings-check-1; k CENTER; sleep 1; shot settings-check-2
-  k DOWN CENTER; sleep 1; shot home-after-settings   # Close
-  k DOWN; k CENTER; sleep 2.5; shot open-file        # Open file…
-  k CENTER; sleep 4; shot player; k CENTER; sleep 1; shot player-controls
-  k RIGHT RIGHT RIGHT; shot player-controls-right; k BACK; sleep 1; shot home-after-player
+
+  # Walk every Settings row dynamically until focus lands on Close (or stops moving).
+  local prev="" cur="" step=1
+  while [ "$step" -le 20 ]; do
+    cur="$(focused)"
+    if focus_matches "close" "बंद करें"; then
+      shot settings-close
+      break
+    fi
+    if [ -n "$prev" ] && [ "$cur" = "$prev" ]; then break; fi
+    prev="$cur"
+    k DOWN
+    shot "settings-$step"
+    step=$((step + 1))
+  done
+
+  if focus_to UP 20 "check for updates" "अपडेट"; then
+    k CENTER; sleep 1; shot settings-check-1
+    k CENTER; sleep 1; shot settings-check-2
+  fi
+  if focus_to DOWN 20 "close" "बंद करें"; then
+    k CENTER; sleep 1; shot home-after-settings
+  fi
+  if focus_to DOWN 6 "open file" "फ़ाइल खोलें"; then
+    k CENTER; sleep 2.5; shot open-file
+    k CENTER; sleep 4; shot player
+    k CENTER; sleep 1; shot player-controls
+    k RIGHT RIGHT RIGHT; shot player-controls-right
+    k BACK; sleep 1; shot home-after-player
+  fi
 }

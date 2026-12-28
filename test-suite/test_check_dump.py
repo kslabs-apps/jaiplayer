@@ -89,6 +89,47 @@ class CheckDumpTest(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("SMALL_TARGET", r.stdout)
 
+    def test_vertical_edge_clip_inside_scrollable_is_allowed(self):
+        self._dims = ("1080", "2400", "420")
+        xml = (
+            '<hierarchy rotation="0">'
+            '<node package="com.ks.jaiplayer.dev" scrollable="true" bounds="[80,200][1000,1200]">'
+            '<node package="com.ks.jaiplayer.dev" clickable="true" enabled="true" '
+            'text="Row" bounds="[100,1100][980,1300]"/>'
+            '</node>'
+            '</hierarchy>'
+        )
+        r = self._run(xml)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_horizontal_clip_inside_scrollable_fails(self):
+        self._dims = ("1080", "2400", "420")
+        xml = (
+            '<hierarchy rotation="0">'
+            '<node package="com.ks.jaiplayer.dev" scrollable="true" bounds="[80,200][1000,1200]">'
+            '<node package="com.ks.jaiplayer.dev" clickable="true" enabled="true" '
+            'text="Wide" bounds="[100,400][1060,550]"/>'
+            '</node>'
+            '</hierarchy>'
+        )
+        r = self._run(xml)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("CLIPPED", r.stdout)
+
+    def test_clip_outside_non_scrollable_fails(self):
+        self._dims = ("1080", "2400", "420")
+        xml = (
+            '<hierarchy rotation="0">'
+            '<node package="com.ks.jaiplayer.dev" scrollable="false" bounds="[0,0][1080,2400]">'
+            '<node package="com.ks.jaiplayer.dev" clickable="true" enabled="true" '
+            'text="Off" bounds="[100,2320][980,2480]"/>'
+            '</node>'
+            '</hierarchy>'
+        )
+        r = self._run(xml)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("CLIPPED", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

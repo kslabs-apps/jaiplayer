@@ -9,6 +9,7 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 serial="${1:-emulator-5554}"
 pkg="com.ks.jaiplayer.dev"
+activity="com.ks.jaiplayer.android.MainActivity"
 out_dir="${JAI_MATRIX_OUT:-$HOME/aiDevTest/jai-matrix}"
 mkdir -p -- "$out_dir"
 
@@ -20,6 +21,7 @@ fi
 adb_s() { adb -s "$serial" "$@"; }
 
 cleanup() {
+  local rc=$?
   adb_s shell cmd locale set-app-locales "$pkg" --locales "" >/dev/null 2>&1 || true
   adb_s shell wm user-rotation free >/dev/null 2>&1 || true
   adb_s shell wm size reset >/dev/null 2>&1 || true
@@ -27,6 +29,7 @@ cleanup() {
   adb_s shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
   adb_s shell settings put system accelerometer_rotation 1 >/dev/null 2>&1 || true
   adb_s shell settings put system user_rotation 0 >/dev/null 2>&1 || true
+  exit "$rc"
 }
 trap cleanup EXIT
 
@@ -72,7 +75,7 @@ PY
   fi
 
   checks=$((checks + 1))
-  if python3 "$script_dir/check-dump.py" "${extra[@]}" "$xml" "$aw" "$ah" "$dpi"; then
+  if python3 "$script_dir/check-dump.py" ${extra[@]+"${extra[@]}"} "$xml" "$aw" "$ah" "$dpi"; then
     echo "PASS  $tag (${aw}x${ah})"
   else
     echo "FAIL  $tag (${aw}x${ah})"
@@ -120,7 +123,7 @@ run_profile() {
   adb_s shell settings put system font_scale "$font_scale"
   adb_s shell cmd locale set-app-locales "$pkg" --locales "$lang" >/dev/null 2>&1 || true
   adb_s shell am force-stop "$pkg" >/dev/null 2>&1 || true
-  adb_s shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  adb_s shell am start -W -n "$pkg/$activity" >/dev/null 2>&1
   sleep 2
 
   local tag="${name}-${lang}-fs${font_scale}-r${rot}-home"
@@ -136,6 +139,8 @@ run_profile() {
   fi
 }
 
+expected_checks=$(( ${#profiles[@]} * 5 * 2 ))
+
 for p in "${profiles[@]}"; do
   IFS='|' read -r name w h dpi <<< "$p"
   for lang in en hi; do
@@ -146,6 +151,11 @@ for p in "${profiles[@]}"; do
   # Landscape pass at 1.0 in EN
   run_profile "$name" "$w" "$h" "$dpi" 1.0 1 en
 done
+
+if (( checks < expected_checks )); then
+  echo "FAIL  executed $checks checks, expected at least $expected_checks" >&2
+  exit 1
+fi
 
 echo "responsive-matrix: $checks checks, $fails failed (shots in $out_dir)"
 exit $((fails > 0 ? 1 : 0))

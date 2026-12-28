@@ -99,8 +99,14 @@ def main():
                 # Full (unclipped) target height/width is verified for touch target size unless clipped by screen edge.
                 raw_w, raw_h = bounds[2] - bounds[0], bounds[3] - bounds[1]
 
-                if x1 < -2 or y1 < -2 or x2 > sw + 2 or y2 > sh + 2:
+                # Horizontal clipping inside a vertical scroller is still a real layout bug.
+                if clip is not None and (bounds[0] < clip[0] - 2 or bounds[2] > clip[2] + 2):
+                    errors.append(f"CLIPPED: {label!r} {bounds} horizontally outside scrollable viewport {clip}")
+                elif clip is None and (x1 < -2 or y1 < -2 or x2 > sw + 2 or y2 > sh + 2):
                     errors.append(f"CLIPPED: {label!r} {eff} outside {sw}x{sh}")
+                if x1 < -2 or x2 > sw + 2:
+                    if not (clip is not None and (bounds[0] < clip[0] - 2 or bounds[2] > clip[2] + 2)):
+                        errors.append(f"CLIPPED: {label!r} {eff} outside {sw}x{sh}")
                 if top_inset > 0 and y1 < top_inset - 2 and y2 <= top_inset + 4:
                     errors.append(f"UNDER_TOP_BAR: {label!r} {eff} top_inset={top_inset}")
                 if bottom_inset > 0 and y2 > sh - bottom_inset + 2 and y1 >= sh - bottom_inset - 4:
