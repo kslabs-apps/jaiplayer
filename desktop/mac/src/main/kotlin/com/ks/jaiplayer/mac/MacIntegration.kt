@@ -1,5 +1,6 @@
 package com.ks.jaiplayer.mac
 
+import com.ks.jaiplayer.desktop.AspectRatioDispatcher
 import com.ks.jaiplayer.desktop.DesktopIntegration
 import com.ks.jaiplayer.desktop.NowPlaying
 import com.ks.jaiplayer.player.PlayerAction
@@ -24,6 +25,13 @@ class MacIntegration : DesktopIntegration {
     private var perform: (PlayerAction) -> Unit = {}
     private val objc by lazy { runCatching { ObjC() }.getOrNull() }
     private var lastInfo: NowPlaying? = null
+    private val aspectDispatcher by lazy {
+        AspectRatioDispatcher(
+            enqueue = { work -> objc?.runOnMainThread(work) ?: work() },
+            apply = { ratio -> objc?.setContentAspectRatio(activeWindowTitle, ratio) == true },
+        )
+    }
+    @Volatile private var activeWindowTitle: String? = null
 
     override fun start(window: java.awt.Window, labels: com.ks.jaiplayer.desktop.IntegrationLabels, perform: (PlayerAction) -> Unit) {
         this.perform = perform
@@ -83,15 +91,23 @@ class MacIntegration : DesktopIntegration {
         refreshDock(null)
     }
 
+    private data class DockState(val playing: Boolean, val hasNext: Boolean, val hasPrevious: Boolean)
+
     private var dockLabels: Pair<String, String>? = null
+    private var lastDockState: DockState? = null
+    private var dockInitialized = false
 
     private fun refreshDock(info: NowPlaying?) {
         val (playItem, nextItem, previousItem) = dockItems ?: return
         val (play, pause) = dockLabels ?: return
-        playItem.label = if (info?.playing == true) pause else play
-        playItem.isEnabled = info != null
-        nextItem.isEnabled = info?.hasNext == true
-        previousItem.isEnabled = info?.hasPrevious == true
+        val state = info?.let { DockState(it.playing, it.hasNext, it.hasPrevious) }
+        if (dockInitialized && state == lastDockState) return
+        dockInitialized = true
+        lastDockState = state
+        playItem.label = if (state?.playing == true) pause else play
+        playItem.isEnabled = state != null
+        nextItem.isEnabled = state?.hasNext == true
+        previousItem.isEnabled = state?.hasPrevious == true
     }
 
     override fun update(nowPlaying: NowPlaying?, hasVideo: Boolean) {
@@ -107,8 +123,15 @@ class MacIntegration : DesktopIntegration {
         runCatching { objc?.setNowPlaying(nowPlaying) }
     }
 
+    override fun setContentAspectRatio(window: java.awt.Window, ratio: Double?, extraTopDp: Int) {
+        activeWindowTitle = (window as? java.awt.Frame)?.title
+        if (objc == null) return
+        aspectDispatcher.request(ratio)
+    }
+
     override fun stop() {
         keepAwake(false)
+        aspectDispatcher.reset()
         runCatching { objc?.setNowPlaying(null) }
     }
 
@@ -174,6 +197,77 @@ private class ObjC {
     private fun nsString(s: String): Pointer? = send(cls("NSString"), "stringWithUTF8String:", s)
     private fun nsNumber(d: Double): Pointer? = send(cls("NSNumber"), "numberWithDouble:", d)
     private fun key(name: String): Pointer = mediaPlayer.getGlobalVariableAddress(name).getPointer(0)
+
+    private val libSystem = NativeLibrary.getInstance("System")
+    private val dispatchMainQueue = libSystem.getGlobalVariableAddress("_dispatch_main_q")
+    private val dispatchAsyncF = libSystem.getFunction("dispatch_async_f")
+    private val mainQueueLock = Any()
+    private val mainQueueWork = ArrayDeque<() -> Unit>()
+    private var drainScheduled = false
+
+    private fun interface DispatchWork : Callback {
+        fun invoke(context: Pointer?)
+    }
+
+    // One fixed callback retained for the lifetime of the process (never freed while executing).
+    private val drainCallback = DispatchWork { _ ->
+        while (true) {
+            val next = synchronized(mainQueueLock) {
+                if (mainQueueWork.isEmpty()) {
+                    drainScheduled = false
+                    return@DispatchWork
+                }
+                mainQueueWork.removeFirst()
+            }
+            runCatching { next() }
+        }
+    }
+
+    fun runOnMainThread(block: () -> Unit) {
+        val nsThread = cls("NSThread")
+        val isMain = nsThread != null && sendLong(nsThread, "isMainThread") != 0L
+        if (isMain) {
+            block()
+            return
+        }
+        val shouldSchedule: Boolean
+        synchronized(mainQueueLock) {
+            mainQueueWork.addLast(block)
+            shouldSchedule = !drainScheduled
+            if (shouldSchedule) drainScheduled = true
+        }
+        if (shouldSchedule) {
+            dispatchAsyncF.invokeVoid(arrayOf(dispatchMainQueue, Pointer.NULL, drainCallback))
+        }
+    }
+
+    /** Sets (or clears, for null) NSWindow.contentAspectRatio on the app's matching window (smooth native drag lock). */
+    fun setContentAspectRatio(title: String?, ratio: Double?): Boolean {
+        val app = send(cls("NSApplication"), "sharedApplication") ?: return false
+        val windows = send(app, "windows") ?: return false
+        val count = sendLong(windows, "count").toInt()
+        if (count <= 0) return false
+        var target: Pointer? = null
+        if (count == 1) {
+            target = send(windows, "objectAtIndex:", 0L)
+        } else {
+            for (i in 0 until count) {
+                val w = send(windows, "objectAtIndex:", i.toLong()) ?: continue
+                if (title != null) {
+                    val tPtr = send(w, "title")
+                    val utf8 = send(tPtr, "UTF8String")
+                    if (utf8?.getString(0, "UTF-8") == title) { target = w; break }
+                }
+            }
+            if (target == null) target = send(app, "mainWindow") ?: send(windows, "objectAtIndex:", 0L)
+        }
+        val nsWindow = target ?: return false
+        // On arm64, NSSize (two doubles) is passed identically to two double arguments (d0, d1).
+        val w = ratio ?: 0.0
+        val h = if (ratio != null) 1.0 else 0.0
+        msgSend.invokeVoid(arrayOf(nsWindow, sel("setContentAspectRatio:"), w, h))
+        return true
+    }
 
     /** Sets (or clears, for null) the system's Now Playing entry. */
     fun setNowPlaying(info: NowPlaying?) {

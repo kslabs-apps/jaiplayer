@@ -3,8 +3,10 @@ package com.ks.jaiplayer.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.ks.jaiplayer.resources.Res
 import com.ks.jaiplayer.resources.common_close
 import com.ks.jaiplayer.resources.common_language
@@ -25,7 +28,6 @@ import com.ks.jaiplayer.resources.common_settings
 import com.ks.jaiplayer.resources.common_theme_dark
 import com.ks.jaiplayer.resources.common_theme_light
 import com.ks.jaiplayer.resources.common_theme_title
-import com.ks.jaiplayer.resources.settings_appearance
 import com.ks.jaiplayer.resources.settings_playback
 import com.ks.jaiplayer.resources.settings_rotation_follow
 import com.ks.jaiplayer.resources.settings_rotation_hint
@@ -67,30 +69,34 @@ fun SettingsDialog(app: JaiPlayerState) {
             app.showUpdatesInSettings = false
         }
     }
+    val isTv = LocalFormFactor.current == FormFactor.Tv
     AlertDialog(
         onDismissRequest = { app.showSettings = false },
-        modifier = Modifier.tvSafeArea(),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .tvSafeArea()
+            .then(if (isTv) Modifier else Modifier.padding(16.dp))
+            .widthIn(min = 280.dp, max = if (isTv) 680.dp else 560.dp)
+            .fillMaxWidth(),
         title = { Text(stringResource(Res.string.common_settings)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 GeneralSection(app)
-                HorizontalDivider(Modifier.padding(vertical = 16.dp))
-                AppearanceSection(app.host.theme)
                 app.host.screenRotation?.let { setting ->
-                    HorizontalDivider(Modifier.padding(vertical = 16.dp))
+                    SectionDivider()
                     PlaybackSection(setting)
                 }
                 app.host.deviceSettings.takeIf { it.isNotEmpty() }?.let { settings ->
-                    HorizontalDivider(Modifier.padding(vertical = 16.dp))
+                    SectionDivider()
                     SettingsHeading(stringResource(Res.string.settings_this_device))
                     settings.forEachIndexed { index, setting -> DeviceSettingRow(index, setting) }
                 }
                 app.host.plugins?.let { manager ->
-                    HorizontalDivider(Modifier.padding(vertical = 16.dp))
+                    SectionDivider()
                     PluginsSection(manager)
                 }
                 app.updates?.let {
-                    HorizontalDivider(Modifier.padding(vertical = 16.dp))
+                    SectionDivider()
                     Box(
                         Modifier.fillMaxWidth()
                             .bringIntoViewRequester(updatesInView)
@@ -105,7 +111,15 @@ fun SettingsDialog(app: JaiPlayerState) {
     )
 }
 
-/** Settings, General, Language: a drop-down; "System language" says which language it follows now. */
+@Composable
+private fun SectionDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(vertical = 12.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+    )
+}
+
+/** Settings, General: Language and Theme together under one calm heading. */
 @Composable
 private fun GeneralSection(app: JaiPlayerState) {
     SettingsHeading(stringResource(Res.string.settings_general))
@@ -121,13 +135,13 @@ private fun GeneralSection(app: JaiPlayerState) {
         )
     }
     SettingDropDown("language", stringResource(Res.string.common_language), options, app.languageChoice, app::chooseLanguage)
+    ThemeRow(app.host.theme)
 }
 
-/** Settings, Appearance, Theme: System default (saying light or dark now), Light and Dark, applied at once. Hidden where the app offers no choice. */
+/** Theme choice: System default (saying light or dark now), Light and Dark, applied at once. Hidden where the app offers no choice. */
 @Composable
-private fun AppearanceSection(theme: ThemeSetting) {
+private fun ThemeRow(theme: ThemeSetting) {
     if (theme.choices.isEmpty()) return
-    SettingsHeading(stringResource(Res.string.settings_appearance))
     val systemNow = stringResource(if (androidx.compose.foundation.isSystemInDarkTheme()) Res.string.common_theme_dark else Res.string.common_theme_light)
     val options = theme.choices.map { id ->
         DropDownOption(
@@ -196,5 +210,8 @@ private fun PluginsSection(manager: PluginManager) {
     }
     Text(stringResource(Res.string.settings_plugin_warning), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
     Text(stringResource(Res.string.settings_plugin_restart), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    TextButton(onClick = manager::openFolder) { Text(stringResource(Res.string.settings_plugin_folder)) }
+    TextButton(
+        onClick = manager::openFolder,
+        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+    ) { Text(stringResource(Res.string.settings_plugin_folder)) }
 }

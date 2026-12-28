@@ -79,6 +79,7 @@ fun SettingsHeading(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
         modifier = modifier.padding(bottom = 4.dp).semantics { heading() },
     )
 }
@@ -192,8 +193,8 @@ private fun <T> DropDownField(
                 .testTag("dropdown:$id")
                 .focusRequester(fieldFocus)
                 .onFocusChanged { focused = it.isFocused || it.hasFocus }
-                .background(colors.surfaceVariant.copy(alpha = if (enabled) 0.5f else 0.2f), shape)
-                .border(if (focused) BorderStroke(3.dp, colors.primary) else BorderStroke(1.dp, colors.outline.copy(alpha = if (enabled) 1f else 0.4f)), shape)
+                .background(colors.surfaceVariant.copy(alpha = if (enabled) 0.38f else 0.16f), shape)
+                .border(if (focused) BorderStroke(3.dp, colors.primary) else BorderStroke(1.dp, colors.outline.copy(alpha = if (enabled) 0.55f else 0.3f)), shape)
                 .onKeyEvent { event ->
                     // Space opens too (Enter and OK are the button's own).
                     if (enabled && event.key == Key.Spacebar && event.type == KeyEventType.KeyUp) { open = true; true } else false

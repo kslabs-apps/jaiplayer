@@ -9,10 +9,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyShortcut
 import androidx.compose.ui.unit.DpSize
@@ -25,9 +42,12 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.ks.utility.playbackengine.player.MediaRef
+import com.ks.utility.playbackengine.player.PlaybackState
 import com.ks.jaiplayer.player.PlayerAction
 import com.ks.jaiplayer.resources.Res
 import com.ks.jaiplayer.resources.app_name
+import com.ks.jaiplayer.resources.common_cancel
+import com.ks.jaiplayer.resources.common_loading
 import com.ks.jaiplayer.resources.common_pause
 import com.ks.jaiplayer.resources.common_settings
 import com.ks.jaiplayer.resources.home_open_file
@@ -41,15 +61,20 @@ import com.ks.jaiplayer.resources.menu_help
 import com.ks.jaiplayer.resources.menu_zoom
 import com.ks.jaiplayer.resources.menu_minimize
 import com.ks.jaiplayer.resources.menu_window
+import com.ks.jaiplayer.resources.menu_keep_on_top
 import com.ks.jaiplayer.resources.player_close
 import com.ks.jaiplayer.resources.player_full_screen
 import com.ks.jaiplayer.resources.player_mute
 import com.ks.jaiplayer.resources.player_play
 import com.ks.jaiplayer.resources.player_seek_back
 import com.ks.jaiplayer.resources.player_seek_forward
+import com.ks.jaiplayer.resources.settings_fit_window
+import com.ks.jaiplayer.resources.settings_fit_window_hint
+import com.ks.jaiplayer.ui.DeviceSetting
 import com.ks.jaiplayer.ui.FormFactor
 import com.ks.jaiplayer.ui.JaiPlayerApp
 import com.ks.jaiplayer.ui.JaiPlayerState
+import com.ks.jaiplayer.ui.KeepOnTopControl
 import com.ks.jaiplayer.ui.PlatformHost
 import com.ks.jaiplayer.ui.PluginManager
 import com.ks.jaiplayer.ui.ProvideLanguage
@@ -57,9 +82,12 @@ import com.ks.jaiplayer.ui.Screen
 import com.ks.utility.playbackengine.vlc.VlcLocation
 import com.ks.utility.playbackengine.vlc.VlcPlayerEngine
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -126,18 +154,23 @@ class DesktopConfig(
  * Files and web links opened from outside while the app runs (Finder "Open With", a second
  * launch, a command line). The entry point sends them here; the window opens the latest.
  */
+internal sealed interface ExternalRequest {
+    data class Files(val files: List<File>) : ExternalRequest
+    data class Links(val links: List<String>) : ExternalRequest
+}
+
 object ExternalOpen {
-    internal val requests = Channel<() -> List<MediaRef>>(Channel.UNLIMITED)
+    internal val requests = Channel<ExternalRequest>(Channel.UNLIMITED)
 
     fun open(files: List<File>) {
-        if (files.isNotEmpty()) requests.trySend { withMissing(files).map(::mediaRefOf) }
+        if (files.isNotEmpty()) requests.trySend(ExternalRequest.Files(files))
     }
 
     /** Plays the http and https links among [links]; anything else is left alone. */
     fun openLinks(links: List<String>) {
         val web = links.filter(::isWebLink)
         // A private link is never named by its token (AST-034).
-        if (web.isNotEmpty()) requests.trySend { web.map { PrivateLinks.safeTitled(mediaRefOfLink(it)) } }
+        if (web.isNotEmpty()) requests.trySend(ExternalRequest.Links(web))
     }
 }
 
@@ -177,17 +210,52 @@ fun runDesktopApp(config: DesktopConfig) {
         // Built-in plugins plus the jars added to the plugins folder (only those switched on load).
         val pluginManager = remember { selfTest?.let { DesktopPlugins(settings, config.plugins, it.pluginsFolder) } ?: DesktopPlugins(settings, config.plugins) }
         val theme = remember { com.ks.jaiplayer.theme.ThemeModeSetting(settings) }
-        val host = remember { DesktopHost(config.nativeFolderDialog, config.folderPicker, pluginManager, if (config.transparentTitleBar) MAC_TITLE_BAR_DP else 0, theme) { windowRef[0] } }
+        val fitWindowSetting = remember { FitWindowSetting(settings) }
+        val fitWindowEnabled = remember { mutableStateOf(fitWindowSetting.isOn()) }
+        val alwaysOnTop = remember { mutableStateOf(false) }
+        val keepOnTopControl = remember {
+            object : KeepOnTopControl {
+                override val isOn: Boolean get() = alwaysOnTop.value
+                override fun toggle() { alwaysOnTop.value = !alwaysOnTop.value }
+            }
+        }
+        val shapeController = remember { DesktopWindowShapeController(initialHomeBounds = restored) }
         // Set below: the updater lets go of everything as Quit does, so no file is in use when the installer starts.
         val letGo = remember { arrayOf({}) }
         val shownApp = remember { arrayOfNulls<JaiPlayerState>(1) }
+        val appScope = rememberCoroutineScope()
+        val folderOpener = remember(appScope) { DesktopFolderOpener(appScope, Dispatchers.IO) }
+        DisposableEffect(folderOpener) { onDispose { folderOpener.cancel() } }
+        val host = remember {
+            DesktopHost(
+                config.nativeFolderDialog,
+                config.folderPicker,
+                pluginManager,
+                if (config.transparentTitleBar) MAC_TITLE_BAR_DP else 0,
+                theme,
+                fitWindowDeviceSetting = DeviceSetting(
+                    label = Res.string.settings_fit_window,
+                    description = Res.string.settings_fit_window_hint,
+                    isOn = { fitWindowEnabled.value },
+                    set = { on ->
+                        fitWindowSetting.set(on)
+                        fitWindowEnabled.value = on
+                    },
+                ),
+                folderOpener = folderOpener,
+                onFolderScanned = { name, result, open -> shownApp[0]?.folderScanned(name, result, open) },
+                keepOnTop = keepOnTopControl,
+                appScope = appScope,
+                window = { windowRef[0] },
+            )
+        }
         val updater = remember {
             desktopUpdater(settings, isBusy = { shownApp[0]?.screen == Screen.Player }, beforeQuit = { java.awt.EventQueue.invokeAndWait { letGo[0]() } })
         }
         val app = remember { JaiPlayerState(engine, host, settings, config.systemLanguages, pluginManager.active(), updater).also { shownApp[0] = it } }
 
         // The last position is recorded, then saved to disk before the app goes (AST-036).
-        val release = { app.onBackground(); (settings as? PrefsSettingsStore)?.flushNow(); config.integration?.stop(); engine.release() }
+        val release = { folderOpener.cancel(); app.onBackground(); (settings as? PrefsSettingsStore)?.flushNow(); config.integration?.stop(); engine.release() }
         letGo[0] = release
         val quit = { release(); exitApplication() }
         // A self-test run shows its window only once it is behind all others (SelfTestHooks.beforeShow).
@@ -267,16 +335,26 @@ fun runDesktopApp(config: DesktopConfig) {
                 }
             }
             LaunchedEffect(Unit) {
-                ExternalOpen.requests.receiveAsFlow().collect { media ->
-                    app.openAll(media())
-                    // Opened from outside (Finder, Explorer, a second launch): bring the window forward.
-                    if (window.state == Frame.ICONIFIED) window.state = Frame.NORMAL
-                    window.toFront()
+                ExternalOpen.requests.receiveAsFlow().collect { request ->
+                    when (request) {
+                        is ExternalRequest.Files -> folderOpener.openPaths(request.files, keepMissing = true) { items ->
+                            app.openAll(items)
+                            // Opened from outside (Finder, Explorer, a second launch): bring the window forward.
+                            if (window.state == Frame.ICONIFIED) window.state = Frame.NORMAL
+                            window.toFront()
+                        }
+                        is ExternalRequest.Links -> {
+                            folderOpener.cancel()
+                            app.openAll(request.links.map { PrivateLinks.safeTitled(mediaRefOfLink(it)) })
+                            if (window.state == Frame.ICONIFIED) window.state = Frame.NORMAL
+                            window.toFront()
+                        }
+                    }
                 }
             }
             // Pre-warm reduceMotion off the UI thread so the first Player open never forks a process synchronously.
             LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { host.reduceMotion } }
-            // Never smaller than the layouts are made for; remember the frame (not in full screen).
+            // Never smaller than the layouts are made for; remember the frame (not in full screen, and keep Home's frame while video-shaped).
             LaunchedEffect(Unit) {
                 window.minimumSize = MINIMUM_WINDOW
                 var lastSaved = restored
@@ -291,11 +369,87 @@ fun runDesktopApp(config: DesktopConfig) {
                     // While maximised keep the floating frame, so un-maximising and restarting find it.
                     val b = if (maximized && lastSaved != null) lastSaved!!.copy(maximized = true)
                     else WindowBounds(position.x.value.toInt(), position.y.value.toInt(), size.width.value.toInt(), size.height.value.toInt(), maximized)
-                    if (b != lastSaved) {
-                        lastSaved = b
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveBounds(settings, b) }
+                    if (!maximized) shapeController.noteHomeBounds(b)
+                    val toSave = shapeController.boundsToSave(b)
+                    if (toSave != lastSaved) {
+                        lastSaved = toSave
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveBounds(settings, toSave) }
                     }
                 }
+            }
+            // Spec 51 Part 1: fit window to the film's displayed shape (SAR + rotation) and lock drag ratio.
+            LaunchedEffect(Unit) {
+                var wasInPlayer = false
+                combine(
+                    snapshotFlow { app.screen },
+                    snapshotFlow { fitWindowEnabled.value },
+                    snapshotFlow { windowState.placement },
+                    snapshotFlow { host.inPictureInPicture },
+                    engine.state.map { Triple(it.media, it.hasVideo, it.status) }.distinctUntilChanged(),
+                ) { screen, fitOn, placement, inPip, (media, hasVideo, _) ->
+                    arrayOf<Any?>(screen, fitOn, placement, inPip, media, hasVideo)
+                }.collect { state ->
+                    val screen = state[0] as Screen
+                    val fitOn = state[1] as Boolean
+                    val placement = state[2] as WindowPlacement
+                    val inPip = state[3] as Boolean
+                    val media = state[4] as? MediaRef
+                    val hasVideo = state[5] as Boolean
+                    val extraTopDp = if (config.ownMenuBar && placement != WindowPlacement.Fullscreen) APP_MENU_BAR_DP else 0
+                    val chromeH = if (config.transparentTitleBar) 0 else window.insets.top + window.insets.bottom + extraTopDp
+                    val canFit = screen == Screen.Player && fitOn && hasVideo && !inPip && placement == WindowPlacement.Floating
+                    if (screen != Screen.Player) {
+                        config.integration?.setContentAspectRatio(window, null, 0)
+                        val restore = if (wasInPlayer) shapeController.exitVideoMode() else null
+                        wasInPlayer = false
+                        if (restore != null && placement == WindowPlacement.Floating) {
+                            windowState.position = androidx.compose.ui.window.WindowPosition(restore.x.dp, restore.y.dp)
+                            windowState.size = DpSize(restore.width.dp, restore.height.dp)
+                        }
+                        return@collect
+                    }
+                    wasInPlayer = true
+                    if (!canFit || media == null) {
+                        config.integration?.setContentAspectRatio(window, null, 0)
+                        if (!fitOn || !hasVideo) shapeController.exitVideoMode()?.let { restore ->
+                            if (placement == WindowPlacement.Floating) {
+                                windowState.position = androidx.compose.ui.window.WindowPosition(restore.x.dp, restore.y.dp)
+                                windowState.size = DpSize(restore.width.dp, restore.height.dp)
+                            }
+                        }
+                        return@collect
+                    }
+                    val shape = if (media.isStream) null else withContext(Dispatchers.IO) { fileOf(media)?.let(VideoShapeReader::read) }
+                    if (shape == null) {
+                        config.integration?.setContentAspectRatio(window, null, 0)
+                        return@collect
+                    }
+                    val current = WindowBounds(window.x, window.y, window.width, window.height)
+                    val screens = currentScreens()
+                    val screenArea = screens.firstOrNull {
+                        (current.x + current.width / 2) in it.x until it.x + it.width &&
+                            (current.y + current.height / 2) in it.y until it.y + it.height
+                    } ?: screens.firstOrNull() ?: ScreenArea(0, 0, current.width, current.height)
+                    val fitted = shapeController.onVideoShape(
+                        current = current,
+                        shape = shape,
+                        screen = screenArea,
+                        chromeHeight = chromeH,
+                        enabled = fitOn,
+                        maximized = placement == WindowPlacement.Maximized,
+                        fullScreen = placement == WindowPlacement.Fullscreen,
+                        hasVideo = hasVideo,
+                        inPip = inPip,
+                    )
+                    config.integration?.setContentAspectRatio(window, shape.displayAspectRatio, extraTopDp)
+                    if (fitted != null) {
+                        windowState.position = androidx.compose.ui.window.WindowPosition(fitted.x.dp, fitted.y.dp)
+                        windowState.size = DpSize(fitted.width.dp, fitted.height.dp)
+                    }
+                }
+            }
+            LaunchedEffect(alwaysOnTop.value) {
+                window.isAlwaysOnTop = alwaysOnTop.value
             }
             LaunchedEffect(app.fullScreen) {
                 if (app.fullScreen) fullScreenMemory.enter(windowState, FrameAccess(window))
@@ -317,22 +471,26 @@ fun runDesktopApp(config: DesktopConfig) {
             ProvideLanguage(app.language) {
                 val appName = stringResource(Res.string.app_name) + if (DesktopVariant.isDev) " DEV" else ""
                 window.title = app.playlist?.current?.title?.takeIf { app.screen == Screen.Player } ?: appName
-                val menus = appMenus(app, config, quit, window)
-                menusNow[0] = menus
-                if (!config.ownMenuBar) NativeMenuBar(menus)
+                if (!config.ownMenuBar) DesktopNativeMenuBar(app, config, quit, window) { menusNow[0] = it }
                 androidx.compose.foundation.layout.Column {
                     // Windows: the bar is drawn by the app, so it follows the language and theme at once.
-                    if (config.ownMenuBar && !app.fullScreen) AppMenuBar(menus, menuBarPalette(darkScreen))
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
-                    JaiPlayerApp(app)
-                    // The transparent title bar's strip still moves the window (the traffic lights
-                    // are drawn by macOS above it).
-                    if (config.transparentTitleBar) {
-                        WindowDraggableArea(
-                            androidx.compose.ui.Modifier.fillMaxWidth().height(MAC_TITLE_BAR_DP.dp),
-                        ) {}
+                    if (config.ownMenuBar) DesktopOwnMenuBar(app, config, darkScreen, quit, window) { menusNow[0] = it }
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                        JaiPlayerApp(app)
+                        if (folderOpener.isScanning) {
+                            FolderScanningBanner(
+                                onCancel = folderOpener::cancel,
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp),
+                            )
+                        }
+                        // The transparent title bar's strip still moves the window (the traffic lights
+                        // are drawn by macOS above it).
+                        if (config.transparentTitleBar) {
+                            WindowDraggableArea(
+                                androidx.compose.ui.Modifier.fillMaxWidth().height(MAC_TITLE_BAR_DP.dp),
+                            ) {}
+                        }
                     }
-                }
                 }
             }
         }
@@ -345,13 +503,47 @@ fun runDesktopApp(config: DesktopConfig) {
     }
 }
 
+/** Playback state with the fast-moving position cleared, so desktop menus never rebuild on position ticks. */
+internal fun menuPlaybackFlow(state: Flow<PlaybackState>): Flow<PlaybackState> =
+    state.map { it.copy(positionMs = 0L) }.distinctUntilChanged()
+
+/** Keeps the macOS system menu bar in its own restart scope so playback changes never recompose the window content. */
+@Composable
+private fun FrameWindowScope.DesktopNativeMenuBar(
+    app: JaiPlayerState,
+    config: DesktopConfig,
+    quit: () -> Unit,
+    window: Frame,
+    onMenus: (List<TopMenu>) -> Unit,
+) {
+    val menus = appMenus(app, config, quit, window)
+    onMenus(menus)
+    NativeMenuBar(menus)
+}
+
+/** Keeps the Windows app-drawn menu bar (and shortcut table) in its own restart scope. */
+@Composable
+internal fun DesktopOwnMenuBar(
+    app: JaiPlayerState,
+    config: DesktopConfig,
+    darkScreen: Boolean,
+    quit: () -> Unit,
+    window: Frame,
+    onMenus: (List<TopMenu>) -> Unit,
+) {
+    val menus = appMenus(app, config, quit, window)
+    onMenus(menus)
+    if (!app.fullScreen) AppMenuBar(menus, menuBarPalette(darkScreen))
+}
+
 /** The menus, as data: the macOS system menu bar and the Windows app-drawn bar both show these. */
 @Composable
 private fun appMenus(app: JaiPlayerState, config: DesktopConfig, quit: () -> Unit, window: Frame): List<TopMenu> {
     fun shortcut(key: Key, shift: Boolean = false) =
         if (config.useMetaShortcuts) MenuShortcut(key, meta = true, shift = shift) else MenuShortcut(key, ctrl = true, shift = shift)
     val inPlayer = app.screen == Screen.Player
-    val playback by app.engine.state.collectAsState()
+    val playback by remember(app.engine) { menuPlaybackFlow(app.engine.state) }
+        .collectAsState(initial = app.engine.state.value.copy(positionMs = 0L))
     val screenState = PluginScreenState(inPlayer, playback)
     val list = app.playlist
 
@@ -386,11 +578,16 @@ private fun appMenus(app: JaiPlayerState, config: DesktopConfig, quit: () -> Uni
         add(MenuItemNode(stringResource(Res.string.player_mute), onClick = { app.controller.perform(PlayerAction.ToggleMute) }))
         addAll(pluginEntries(MenuGroup.Playback))
     }
-    val view = listOf(
-        MenuItemNode(stringResource(Res.string.player_full_screen), enabled = inPlayer,
+    val keepOnTop = app.host.keepOnTop
+    val view = buildList {
+        add(MenuItemNode(stringResource(Res.string.player_full_screen), enabled = inPlayer,
             shortcut = if (config.useMetaShortcuts) MenuShortcut(Key.F, meta = true, ctrl = true) else MenuShortcut(Key.F11),
-            onClick = { app.fullScreen = !app.fullScreen }),
-    )
+            onClick = { app.fullScreen = !app.fullScreen }))
+        if (keepOnTop != null) {
+            add(MenuSeparator)
+            add(MenuItemNode(stringResource(Res.string.menu_keep_on_top), checked = keepOnTop.isOn, onClick = keepOnTop::toggle))
+        }
+    }
     val windowMenu = if (config.systemAppMenu) listOf(
         MenuItemNode(stringResource(Res.string.menu_minimize), shortcut = shortcut(Key.M), onClick = { window.state = Frame.ICONIFIED }),
         MenuItemNode(stringResource(Res.string.menu_zoom), onClick = {
@@ -471,6 +668,7 @@ private data class ReportedUi(
 )
 
 private const val MAC_TITLE_BAR_DP = 28
+private const val APP_MENU_BAR_DP = 28
 
 /** JaiPlayer's icon from the app's resources, or null to keep the system's default. */
 private val windowIcon: androidx.compose.ui.graphics.painter.Painter? by lazy {
@@ -491,6 +689,39 @@ private fun pluginNode(entry: MenuEntry, state: PluginScreenState): MenuItemNode
     onClick = entry.onClick,
 )
 
+/** Non-blocking banner shown while a desktop folder scan runs off the UI thread. */
+@Composable
+private fun FolderScanningBanner(onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            Text(stringResource(Res.string.common_loading), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.width(4.dp))
+            TextButton(onClick = onCancel) { Text(stringResource(Res.string.common_cancel)) }
+        }
+    }
+}
+
+/** Maps raw engine snapshot failure messages to plain user-facing categories (technical text stays in logs). */
+internal fun classifySnapshotFailure(technical: String): com.ks.jaiplayer.ui.SnapshotFailure {
+    val msg = technical.lowercase()
+    return when {
+        "folder" in msg || "permission" in msg || "space" in msg || "directory" in msg -> com.ks.jaiplayer.ui.SnapshotFailure.Folder
+        "not ready" in msg || "unavailable" in msg -> com.ks.jaiplayer.ui.SnapshotFailure.NotPlaying
+        else -> com.ks.jaiplayer.ui.SnapshotFailure.Generic
+    }
+}
+
 /** File dialogs and file checks for macOS and Windows. */
 private class DesktopHost(
     private val nativeFolderDialog: Boolean,
@@ -498,9 +729,16 @@ private class DesktopHost(
     override val plugins: PluginManager,
     override val titleBarInsetDp: Int,
     override val theme: com.ks.jaiplayer.settings.ThemeSetting,
+    fitWindowDeviceSetting: DeviceSetting,
+    private val folderOpener: DesktopFolderOpener,
+    private val onFolderScanned: (String, com.ks.jaiplayer.player.FolderScan, (List<MediaRef>) -> Unit) -> Unit,
+    override val keepOnTop: KeepOnTopControl,
+    private val appScope: kotlinx.coroutines.CoroutineScope,
     private val window: () -> Frame?,
 ) : PlatformHost {
     override val formFactor = FormFactor.Desktop
+
+    override val deviceSettings: List<DeviceSetting> = listOf(fitWindowDeviceSetting)
 
     override val isDev: Boolean = DesktopVariant.isDev
 
@@ -516,8 +754,8 @@ private class DesktopHost(
 
     override fun pickFolder(onPicked: (List<MediaRef>) -> Unit) {
         fun open(folder: File?) {
-            val files = collectMedia(listOfNotNull(folder))
-            if (files.isNotEmpty()) onPicked(files.map(::mediaRefOf))
+            if (folder == null) return
+            folderOpener.openFolder(folder) { name, result -> onFolderScanned(name, result, onPicked) }
         }
         val picker = folderPicker
         if (picker != null) picker(window(), ::chooseFolder, ::open) else open(chooseFolder())
@@ -541,6 +779,31 @@ private class DesktopHost(
     }
 
     override val tags = com.ks.jaiplayer.player.TagReader { media, withArt -> fileOf(media)?.let { com.ks.jaiplayer.player.TagParser.read(it, withArt) } }
+
+    override fun saveSnapshot(
+        engine: com.ks.utility.playbackengine.player.PlayerEngine,
+        onResult: (saved: Boolean, detail: String) -> Unit,
+    ) {
+        appScope.launch(Dispatchers.IO) {
+            val file = runCatching { SnapshotPaths.nextSnapshotFile(createDir = true) }
+                .getOrElse { err ->
+                    System.err.println("JaiPlayer: snapshot folder unavailable: ${err.message}")
+                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        onResult(false, com.ks.jaiplayer.ui.SnapshotFailure.Folder.name)
+                    }
+                    return@launch
+                }
+            val saved = engine.takeSnapshot(file.absolutePath)
+            if (saved) {
+                kotlinx.coroutines.withContext(Dispatchers.Main) { onResult(true, file.name) }
+            } else {
+                val tech = engine.lastSnapshotError() ?: "unknown error"
+                System.err.println("JaiPlayer: snapshot failed: $tech")
+                val category = classifySnapshotFailure(tech)
+                kotlinx.coroutines.withContext(Dispatchers.Main) { onResult(false, category.name) }
+            }
+        }
+    }
 
     override fun exists(media: MediaRef) = fileOf(media)?.isFile == true
 
