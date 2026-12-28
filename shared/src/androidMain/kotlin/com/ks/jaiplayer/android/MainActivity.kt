@@ -39,6 +39,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.jaiplayer.AwayRules
+import com.ks.jaiplayer.SystemBarsSync
 import com.ks.jaiplayer.plugins.builtInPlugins
 import com.ks.jaiplayer.settings.ScreenRotationSetting
 import com.ks.jaiplayer.settings.SettingsStore
@@ -82,6 +83,24 @@ class MainActivity : ComponentActivity() {
 
     /** The player's sideways screen hides the system bars; upright (the phone's turning player) they stay. Not read outside the player. */
     private val playerFullScreen = androidx.compose.runtime.mutableStateOf(true)
+    private val systemBars = SystemBarsSync(
+        apply = ::applySystemBars,
+        post = { block -> window.decorView.post(block) },
+    )
+
+    private fun applySystemBars(dark: Boolean) {
+        // Only update icon appearance: never call enableEdgeToEdge() or show() here, so hidden
+        // immersive bars stay hidden while a film plays sideways.
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        systemBars.onConfigurationChanged()
+    }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
@@ -183,12 +202,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // The status and navigation bars' icons follow the theme: dark icons on light screens.
             val darkScreen = app.screen == Screen.Player || themeSetting.isDark(androidx.compose.foundation.isSystemInDarkTheme())
-            LaunchedEffect(darkScreen) {
-                WindowInsetsControllerCompat(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !darkScreen
-                    isAppearanceLightNavigationBars = !darkScreen
-                }
-            }
+            LaunchedEffect(darkScreen) { systemBars.onAppearanceChanged(darkScreen) }
             // Immersive full screen and screen kept on while a video plays.
             LaunchedEffect(Unit) {
                 // The phone's player keeps the system bars while upright (the picture is on top of the details).
