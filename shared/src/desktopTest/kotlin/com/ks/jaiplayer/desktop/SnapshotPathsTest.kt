@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 class SnapshotPathsTest {
     @Test fun resolvesPicturesDirForMacAndWindows() {
         val mac = SnapshotPaths.picturesDir(userHome = "/Users/alex", userProfile = null, osName = "Mac OS X")
-        assertEquals("/Users/alex/Pictures", mac.path)
+        assertEquals("/Users/alex/Pictures", mac.path.replace('\\', '/'))
 
         val win = SnapshotPaths.picturesDir(userHome = "/ignored", userProfile = "C:\\Users\\alex", osName = "Windows 11")
         assertEquals("C:/Users/alex/Pictures", win.path.replace('\\', '/'))

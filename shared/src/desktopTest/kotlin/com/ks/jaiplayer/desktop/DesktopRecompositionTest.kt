@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.awt.Frame
+import java.awt.GraphicsEnvironment
+import org.junit.Assume.assumeFalse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -69,7 +71,9 @@ class DesktopRecompositionTest {
         assertEquals(1.5f, seen[2].speed)
     }
 
-    @Test fun positionTicksDoNotRebuildMenusSiblingContentOrHomeScreen() = runComposeUiTest {
+    @Test fun positionTicksDoNotRebuildMenusSiblingContentOrHomeScreen() {
+        assumeFalse("requires a display for java.awt.Frame", GraphicsEnvironment.isHeadless())
+        runComposeUiTest {
         val engine = FakeEngine(
             PlaybackState(
                 status = PlaybackStatus.Playing,
@@ -138,5 +142,6 @@ class DesktopRecompositionTest {
         engine.state.value = engine.state.value.copy(error = PlayerError.EngineMissing)
         waitForIdle()
         onNodeWithText("The video player is missing").assertIsDisplayed()
+        }
     }
 }

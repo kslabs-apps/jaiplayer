@@ -23,6 +23,8 @@ import com.ks.utility.playbackengine.player.PlaybackStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import java.awt.Frame
+import java.awt.GraphicsEnvironment
+import org.junit.Assume.assumeFalse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,7 +41,9 @@ class DesktopKeepOnTopTest {
         override fun location(media: MediaRef) = ""
     }
 
-    @Test fun viewMenuAndPlayerToggleKeepOnTopOnlyWhenSupported() = runComposeUiTest {
+    @Test fun viewMenuAndPlayerToggleKeepOnTopOnlyWhenSupported() {
+        assumeFalse("requires a display for java.awt.Frame", GraphicsEnvironment.isHeadless())
+        runComposeUiTest {
         val flag = mutableStateOf(false)
         val control = object : KeepOnTopControl {
             override val isOn: Boolean get() = flag.value
@@ -84,9 +88,12 @@ class DesktopKeepOnTopTest {
         onNodeWithText("Keep window on top · On").performClick()
         waitForIdle()
         assertFalse(flag.value)
+        }
     }
 
-    @Test fun omittedWhenKeepOnTopIsNull() = runComposeUiTest {
+    @Test fun omittedWhenKeepOnTopIsNull() {
+        assumeFalse("requires a display for java.awt.Frame", GraphicsEnvironment.isHeadless())
+        runComposeUiTest {
         val engine = FakeEngine(
             PlaybackState(
                 status = PlaybackStatus.Paused,
@@ -116,5 +123,6 @@ class DesktopKeepOnTopTest {
         onNodeWithContentDescription("More").performClick()
         waitForIdle()
         assertEquals(0, onAllNodesWithText("Keep window on top", substring = true).fetchSemanticsNodes().size)
+        }
     }
 }
