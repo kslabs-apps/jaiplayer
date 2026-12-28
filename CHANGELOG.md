@@ -2,6 +2,13 @@
 
 All notable changes to JaiPlayer, named KS JaiPlayer before. Versions follow [SemVer](https://semver.org/); the version comes from the git tag. Earlier releases are described on their release pages.
 
+## [1.19.0] - Unreleased
+
+- **Desktop window fits the video (Spec 51, J1):** the player window automatically matches the video's aspect ratio when not in full screen, keeps that ratio while dragging a corner or edge, and detects stretched/anamorphic MP4 (`stsd`/`pasp`) shapes accurately on macOS and Windows. Added `Keep window on top` in the View menu and More menu (J5).
+- **Audio & subtitle timing controls (J2, J3, J4):** added persistent per-file audio/subtitle delay store (`TimingStore`), chapter navigation support, safer snapshot path handling with plain English/Hindi error messages, and `--no-osd` + fixed timing row controls via KS Core `v0.39.0`.
+- **Cleaner, calmer Settings:** merged Language and Theme under General, removed excess dividers, aligned plugin folder actions flush-left, softened drop-down borders, and widened the Settings dialog on Google TV (within the 5% overscan safe area) so rows sit comfortably side-by-side in English and Hindi.
+- **Responsive UI test suite & own-computer desktop releases:** pinned `ks-utility` to `v0.39.0`, added `release-build.json`, `scripts/mac/` signing/packaging scripts, split `release.yml` to publish Mac/Windows drafts via `own-release-publish.yml`, and added permanent `ResponsiveMatrixTest` and `test-suite/` scripts (real read-only `~/Media` + format samples, scrollable-viewport dump checking, and landscape enforcement).
+
 ## [1.18.0] - 2026-12-19
 
 - **Updates that ask first:** the app looks for a new version only when you press Check for updates, or every 3 days if you turn that on. It shows what is new, and Install or Not now is your choice.
