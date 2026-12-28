@@ -24,7 +24,12 @@
       "prod": "desktop/mac/build/compose/binaries/main-release/app/JaiPlayer.app",
       "dev": "desktop/mac/build/compose/binaries/main/app/JaiPlayer DEV.app"
     },
-    "installed": "/Applications/JaiPlayer.app"
+    "installed": "/Applications/JaiPlayer.app",
+    "firstSigned": {
+      "version": "1.19.0",
+      "previousVersion": "1.18.0",
+      "reason": "1.18.0 was ad hoc signed before suite certificate signing started"
+    }
   },
   "steps": {
     "compile": [
