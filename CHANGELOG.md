@@ -2,6 +2,17 @@
 
 All notable changes to JaiPlayer, named KS JaiPlayer before. Versions follow [SemVer](https://semver.org/); the version comes from the git tag. Earlier releases are described on their release pages.
 
+## [1.20.0] - 2026-12-31
+
+- **Softer-landing Night mode:** quieter booms and clearer dialogue, tuned with a gentler compressor curve (softer transitions, sub-bass cut, and centre dialogue boost), now also available on Mac and Windows with a safe EQ curve.
+- **Night mode on Dolby & DTS movies (Android / Google TV):** added a **TV audio output** setting so Google TV and Android TV (such as Lumio TV) can decode Dolby/AC-3, E-AC-3, and DTS to PCM so Night mode and Clear dialogue work on TV speakers, or keep passing encoded surround sound straight to a soundbar.
+- **Sound & Audio Enhancer in Settings:** full drop-down controls for Movies and Music defaults, Cinema/Music auto presets, Clear dialogue, Loud & clear, Vocals, and Dialogue & Bass adjustments, kept in sync with the player panel. Sound panel headings also drop forced ALL CAPS so Hindi text stays crisp and readable.
+- **Direct player bar controls & Playback Inspector:** added one-click **Sound** and **Speed** controls on the player bar, chapter tick marks on the seek bar, a clickable total vs. remaining/end-time clock, and a toggleable **Playback Inspector** (`Cmd+I` on Mac, `Ctrl+I` on Windows).
+- **Faster startup & preserved Home state:** on Mac, JaiPlayer now bundles Temurin 25 with class-data sharing (CDS) and waits to initialize libVLC until playback starts so Home opens faster. Returning from a video keeps your Home scroll position and open folder.
+- **Home resume progress bars:** recently watched items show a progress bar with resume time and duration.
+- **Android Picture-in-Picture polish:** added a PiP button directly in the player controls when supported and hid extra buttons and snapshot notices while inside the PiP window.
+- **Smaller Mac app icon:** repacked the macOS app icon from ~1.25 MB down to ~145 KB (dev icon from ~1.28 MB to ~134 KB).
+
 ## [1.19.0] - 2026-12-28
 
 - **Desktop window fits the video (Spec 51, J1):** the player window automatically matches the video's aspect ratio when not in full screen, keeps that ratio while dragging a corner or edge, and detects stretched/anamorphic MP4 (`stsd`/`pasp`) shapes accurately on macOS and Windows. Added `Keep window on top` in the View menu and More menu (J5).
