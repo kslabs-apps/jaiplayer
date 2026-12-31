@@ -183,6 +183,10 @@ fun withMissing(paths: List<File>): List<File> = paths.flatMap { if (it.exists()
 /** The command-line arguments that are files or folders: everything but web links, found or not (JP-026). */
 fun commandLineFiles(args: Array<String>): List<File> = args.filterNot(::isWebLink).map(::File)
 
+/** Defers loading libVLC until after HomeScreen paints frame 1 when no media is passed at launch. */
+internal fun shouldDeferEngineInit(initialFiles: List<File>, initialLinks: List<String>): Boolean =
+    initialFiles.isEmpty() && initialLinks.isEmpty()
+
 /** Runs the desktop app (macOS or Windows): one window, the shared interface and a menu bar. */
 fun runDesktopApp(config: DesktopConfig) {
     com.ks.utility.playbackengine.vlc.FrameStats.mark("main")
@@ -195,7 +199,17 @@ fun runDesktopApp(config: DesktopConfig) {
         if (config.initialFiles.isEmpty()) ExternalOpen.openLinks(config.initialLinks)
     }
     application {
-        val engine = remember { VlcPlayerEngine.create(config.vlcLocations, config.vlcArgs, config.hardwareDecoding, config.videoOutput) }
+        val appScope = rememberCoroutineScope()
+        val deferEngine = remember { shouldDeferEngineInit(config.initialFiles, config.initialLinks) && selfTest == null }
+        val engine = remember {
+            if (deferEngine) {
+                LazyPlayerEngine(appScope, Dispatchers.IO) {
+                    VlcPlayerEngine.create(config.vlcLocations, config.vlcArgs, config.hardwareDecoding, config.videoOutput)
+                }
+            } else {
+                VlcPlayerEngine.create(config.vlcLocations, config.vlcArgs, config.hardwareDecoding, config.videoOutput)
+            }
+        }
         val settings = remember { selfTest?.settings ?: PrefsSettingsStore() }
         // The window comes back where and how big it was, kept on a screen that exists now (JP-014).
         val restored = remember { loadBounds(settings)?.let { clampToScreens(it, currentScreens()) } }
@@ -223,7 +237,6 @@ fun runDesktopApp(config: DesktopConfig) {
         // Set below: the updater lets go of everything as Quit does, so no file is in use when the installer starts.
         val letGo = remember { arrayOf({}) }
         val shownApp = remember { arrayOfNulls<JaiPlayerState>(1) }
-        val appScope = rememberCoroutineScope()
         val folderOpener = remember(appScope) { DesktopFolderOpener(appScope, Dispatchers.IO) }
         DisposableEffect(folderOpener) { onDispose { folderOpener.cancel() } }
         val host = remember {
@@ -274,6 +287,15 @@ fun runDesktopApp(config: DesktopConfig) {
         ) {
             windowRef[0] = window
             LaunchedEffect(Unit) { com.ks.utility.playbackengine.vlc.FrameStats.mark("windowComposed") }
+            if (engine is LazyPlayerEngine) LaunchedEffect(engine) {
+                // Paint HomeScreen frame 1 before loading libVLC on Dispatchers.IO.
+                androidx.compose.runtime.withFrameNanos { }
+                engine.ensureStarted()
+            }
+            // Keep the macOS native video layer hidden while on Home so WindowServer avoids blending an empty video layer.
+            LaunchedEffect(app.screen, config.videoOutput) {
+                if (app.screen != Screen.Player) config.videoOutput?.show(visible = false, fill = false)
+            }
             if (selfTest == null) LaunchedEffect(Unit) {
                 // The first picture is there: a Mac update is kept from now on, and an update may be shown.
                 repeat(2) { androidx.compose.runtime.withFrameNanos { } }

@@ -52,7 +52,13 @@ fun Player(app: JaiPlayerState) {
     // Phone: the player turns (the setting, the Rotate and Lock buttons, Back from full screen). A song keeps its cover.
     val isSongNow = state.episodes?.current?.song != null
     val turning = host.rememberRotation(video = !isSongNow)
-    val caps = remember(app.engine) { app.engine.capabilities() }
+    val activeEngine = if (app.engine is EngineShell) {
+        val resolved by app.engine.resolvedEngine.collectAsState()
+        resolved ?: app.engine
+    } else {
+        app.engine
+    }
+    val caps = remember(activeEngine) { activeEngine.capabilities() }
     Box(Modifier.fillMaxSize()) {
         PlayerScreen(
             state = state,
@@ -83,7 +89,7 @@ fun Player(app: JaiPlayerState) {
                 },
             ),
             slots = PlayerSlots(
-                video = { modifier, fill -> VideoSurface(app.engine, modifier, fill = fill) },
+                video = { modifier, fill -> VideoSurface(activeEngine, modifier, fill = fill) },
                 extras = { ui ->
                     val keepOnTop = host.keepOnTop
                     if (keepOnTop != null) {

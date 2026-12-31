@@ -292,6 +292,8 @@ class JaiPlayerState(
 
     /** The in-app media browser while it is open (the TV app, which often has no system picker). */
     var browse by mutableStateOf<BrowseMode?>(null)
+    /** Preserves MediaBrowser folder cache and scroll offsets across Screen.Player round-trips. */
+    val browserState = MediaBrowserState()
 
     fun pickAndOpen() { if (host.library != null) browse = BrowseMode.File else host.pickMedia(::open) }
 
