@@ -258,6 +258,8 @@ class SettingDropDownTest {
                 waitForIdle()
                 val expected = buildList {
                     add("language"); add("theme")
+                    add("sound.video"); add("sound.music")
+                    if (host.formFactor == FormFactor.Tv) add("sound.tv_output")
                     if (host.rotation != null) add("rotation")
                     host.deviceSettings.indices.forEach { add("device.$it") }
                     if (host.plugins != null) add("plugin.recent-files")
@@ -380,7 +382,7 @@ class SettingDropDownTest {
                 }
                 waitForIdle()
                 val dialog = onNode(isDialog()).getBoundsInRoot()
-                for (id in listOf("language", "theme", "rotation", "device.0", "device.1", "plugin.recent-files")) {
+                for (id in listOf("language", "theme", "sound.video", "sound.music", "rotation", "device.0", "plugin.recent-files")) {
                     val node = onNodeWithTag("dropdown:$id")
                     node.performScrollTo()
                     node.assertIsDisplayed()

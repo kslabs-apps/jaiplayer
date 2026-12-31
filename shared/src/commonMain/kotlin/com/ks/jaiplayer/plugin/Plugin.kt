@@ -1,7 +1,10 @@
 package com.ks.jaiplayer.plugin
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.utility.playbackengine.player.PlaybackState
@@ -122,6 +125,9 @@ class PluginRegistry {
     val controls = mutableStateListOf<Pair<ControlSlot, @Composable (PlaybackState) -> Unit>>()
     val homeSections = mutableStateListOf<@Composable () -> Unit>()
     val menuEntries = mutableStateListOf<Pair<MenuGroup, MenuEntry>>()
+    /** Bumps whenever plugins receive a progress update so Home resume indicators stay fresh. */
+    var resumeVersion by mutableStateOf(0)
+        private set
     internal val keys = mutableMapOf<Key, () -> Unit>()
     internal val openListeners = mutableListOf<(MediaRef) -> Unit>()
     internal val progressListeners = mutableListOf<(String, String, Long, Long) -> Unit>()
@@ -130,8 +136,10 @@ class PluginRegistry {
     fun keyAction(key: Key): (() -> Unit)? = keys[key]
     fun mediaOpened(media: MediaRef) = openListeners.forEach { it(media) }
     fun savedPosition(uri: String): Pair<Long, Long>? = resumeSources.firstNotNullOfOrNull { it(uri) }
-    fun progress(uri: String, title: String, positionMs: Long, durationMs: Long) =
+    fun progress(uri: String, title: String, positionMs: Long, durationMs: Long) {
         progressListeners.forEach { it(uri, title, positionMs, durationMs) }
+        resumeVersion++
+    }
 }
 
 /** A plugin's view of the app's settings: every key is prefixed with `plugin.<id>.`. */

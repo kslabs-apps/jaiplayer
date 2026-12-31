@@ -405,6 +405,14 @@ class MainActivity : ComponentActivity() {
 
         override val inPictureInPicture: Boolean get() = inPip.value
 
+        override val canEnterPictureInPicture: Boolean get() = pipSupported
+
+        override fun enterPictureInPicture() {
+            if (pipSupported && !inPip.value && engine.state.value.hasVideo) {
+                runCatching { enterPictureInPictureMode(pipParams(autoEnter = false)) }
+            }
+        }
+
         // "Remove animations" in Android's accessibility settings sets the animator scale to 0.
         override val reduceMotion: Boolean
             get() = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f

@@ -1,14 +1,27 @@
 package com.ks.jaiplayer.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -16,10 +29,39 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.ks.jaiplayer.resources.Res
+import com.ks.jaiplayer.resources.audio_desktop_note
+import com.ks.jaiplayer.resources.audio_preset_bass
+import com.ks.jaiplayer.resources.audio_preset_cinema
+import com.ks.jaiplayer.resources.audio_preset_custom
+import com.ks.jaiplayer.resources.audio_preset_music
+import com.ks.jaiplayer.resources.audio_preset_night
+import com.ks.jaiplayer.resources.audio_preset_original
 import com.ks.jaiplayer.resources.common_close
 import com.ks.jaiplayer.resources.common_language
 import com.ks.jaiplayer.resources.common_language_english
@@ -28,33 +70,69 @@ import com.ks.jaiplayer.resources.common_settings
 import com.ks.jaiplayer.resources.common_theme_dark
 import com.ks.jaiplayer.resources.common_theme_light
 import com.ks.jaiplayer.resources.common_theme_title
+import com.ks.jaiplayer.resources.settings_general
+import com.ks.jaiplayer.resources.settings_language_system
 import com.ks.jaiplayer.resources.settings_playback
+import com.ks.jaiplayer.resources.settings_plugin_added
+import com.ks.jaiplayer.resources.settings_plugin_built_in
+import com.ks.jaiplayer.resources.settings_plugin_folder
+import com.ks.jaiplayer.resources.settings_plugin_restart
+import com.ks.jaiplayer.resources.settings_plugin_unreadable
+import com.ks.jaiplayer.resources.settings_plugin_warning
+import com.ks.jaiplayer.resources.settings_plugin_wrong_version
+import com.ks.jaiplayer.resources.settings_plugins
 import com.ks.jaiplayer.resources.settings_rotation_follow
 import com.ks.jaiplayer.resources.settings_rotation_hint
 import com.ks.jaiplayer.resources.settings_rotation_landscape
 import com.ks.jaiplayer.resources.settings_rotation_title
 import com.ks.jaiplayer.resources.settings_rotation_upright
+import com.ks.jaiplayer.resources.settings_sound_auto_movies
+import com.ks.jaiplayer.resources.settings_sound_auto_music
+import com.ks.jaiplayer.resources.settings_sound_bass
+import com.ks.jaiplayer.resources.settings_sound_clear_dialogue
+import com.ks.jaiplayer.resources.settings_sound_decrease
+import com.ks.jaiplayer.resources.settings_sound_dialogue
+import com.ks.jaiplayer.resources.settings_sound_increase
+import com.ks.jaiplayer.resources.settings_sound_loud_clear
+import com.ks.jaiplayer.resources.settings_sound_movies_default
+import com.ks.jaiplayer.resources.settings_sound_music_default
+import com.ks.jaiplayer.resources.settings_sound_original_hint
+import com.ks.jaiplayer.resources.settings_sound_title
+import com.ks.jaiplayer.resources.settings_sound_tv_decode_pcm
+import com.ks.jaiplayer.resources.settings_sound_tv_output
+import com.ks.jaiplayer.resources.settings_sound_tv_output_hint
+import com.ks.jaiplayer.resources.settings_sound_tv_passthrough
+import com.ks.jaiplayer.resources.settings_sound_vocals
+import com.ks.jaiplayer.resources.settings_theme_system
+import com.ks.jaiplayer.resources.settings_this_device
+import com.ks.jaiplayer.settings.LanguageChoice
 import com.ks.jaiplayer.settings.ScreenRotationSetting
 import com.ks.jaiplayer.settings.ThemeSetting
+import com.ks.utility.playbackengine.audio.AudioSupport
+import com.ks.utility.playbackengine.audio.CONTROL_MAX
+import com.ks.utility.playbackui.SoundMode
 import com.ks.utility.playbackui.rotation.ScreenRotation
-import com.ks.jaiplayer.settings.LanguageChoice
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import com.ks.jaiplayer.resources.settings_this_device
-import com.ks.jaiplayer.resources.settings_general
-import com.ks.jaiplayer.resources.settings_language_system
-import com.ks.jaiplayer.resources.settings_theme_system
-import com.ks.jaiplayer.resources.settings_plugin_folder
-import com.ks.jaiplayer.resources.settings_plugin_restart
-import com.ks.jaiplayer.resources.settings_plugin_warning
-import com.ks.jaiplayer.resources.settings_plugin_unreadable
-import com.ks.jaiplayer.resources.settings_plugin_wrong_version
-import com.ks.jaiplayer.resources.settings_plugin_added
-import com.ks.jaiplayer.resources.settings_plugin_built_in
-import com.ks.jaiplayer.resources.settings_plugins
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
+
+private val MOVIE_SOUND_MODES = listOf(
+    SoundMode.Auto,
+    SoundMode.Cinema,
+    SoundMode.ClearDialogue,
+    SoundMode.Night,
+    SoundMode.LoudClear,
+    SoundMode.Original,
+    SoundMode.Custom,
+)
+
+private val MUSIC_SOUND_MODES = listOf(
+    SoundMode.Auto,
+    SoundMode.Music,
+    SoundMode.BassBoost,
+    SoundMode.Vocals,
+    SoundMode.Original,
+    SoundMode.Custom,
+)
 
 @Composable
 fun SettingsDialog(app: JaiPlayerState) {
@@ -82,6 +160,8 @@ fun SettingsDialog(app: JaiPlayerState) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 GeneralSection(app)
+                SectionDivider()
+                SoundSection(app)
                 app.host.screenRotation?.let { setting ->
                     SectionDivider()
                     PlaybackSection(setting)
@@ -156,6 +236,236 @@ private fun ThemeRow(theme: ThemeSetting) {
     SettingDropDown("theme", stringResource(Res.string.common_theme_title), options, theme.selected, theme::select)
 }
 
+/** Settings, Sound & Audio Enhancer: presets, compact Dialogue/Bass steppers, and TV PCM vs passthrough preference. */
+@Composable
+private fun SoundSection(app: JaiPlayerState) {
+    val sound = app.soundSettings
+    val isTv = LocalFormFactor.current == FormFactor.Tv
+    SettingsHeading(stringResource(Res.string.settings_sound_title))
+
+    val movieOptions = MOVIE_SOUND_MODES.map { mode ->
+        DropDownOption(mode, soundModeLabel(mode, forMusic = false))
+    }
+    SettingDropDown(
+        id = "sound.video",
+        label = stringResource(Res.string.settings_sound_movies_default),
+        options = movieOptions,
+        selected = sound.video.takeIf { it in MOVIE_SOUND_MODES } ?: SoundMode.Auto,
+        onSelect = { app.updateSoundSettings(sound.copy(video = it)) },
+    )
+
+    val musicOptions = MUSIC_SOUND_MODES.map { mode ->
+        DropDownOption(mode, soundModeLabel(mode, forMusic = true))
+    }
+    SettingDropDown(
+        id = "sound.music",
+        label = stringResource(Res.string.settings_sound_music_default),
+        options = musicOptions,
+        selected = sound.music.takeIf { it in MUSIC_SOUND_MODES } ?: SoundMode.Auto,
+        onSelect = { app.updateSoundSettings(sound.copy(music = it)) },
+    )
+
+    Spacer(Modifier.height(4.dp))
+    SoundLevelRow(
+        id = "dialogue",
+        label = stringResource(Res.string.settings_sound_dialogue),
+        value = sound.dialogue,
+        onChange = { app.updateSoundSettings(sound.copy(dialogue = it)) },
+    )
+    SoundLevelRow(
+        id = "bass",
+        label = stringResource(Res.string.settings_sound_bass),
+        value = sound.bass,
+        onChange = { app.updateSoundSettings(sound.copy(bass = it)) },
+    )
+
+    if (sound.video == SoundMode.Original && sound.music == SoundMode.Original) {
+        Text(
+            stringResource(Res.string.settings_sound_original_hint),
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+
+    if (isTv) {
+        Spacer(Modifier.height(4.dp))
+        val outputOptions = listOf(
+            DropDownOption(true, stringResource(Res.string.settings_sound_tv_decode_pcm)),
+            DropDownOption(false, stringResource(Res.string.settings_sound_tv_passthrough)),
+        )
+        SettingDropDown(
+            id = "sound.tv_output",
+            label = stringResource(Res.string.settings_sound_tv_output),
+            options = outputOptions,
+            selected = app.tvPreferEffectsOverPassthrough,
+            onSelect = app::updateTvPreferEffectsOverPassthrough,
+            description = stringResource(Res.string.settings_sound_tv_output_hint),
+        )
+    } else if (app.engine.audioSupport == AudioSupport.Equalizer) {
+        Text(
+            stringResource(Res.string.audio_desktop_note),
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun soundModeLabel(mode: SoundMode, forMusic: Boolean): String = stringResource(
+    when (mode) {
+        SoundMode.Auto -> if (forMusic) Res.string.settings_sound_auto_music else Res.string.settings_sound_auto_movies
+        SoundMode.Cinema -> Res.string.audio_preset_cinema
+        SoundMode.ClearDialogue -> Res.string.settings_sound_clear_dialogue
+        SoundMode.Night -> Res.string.audio_preset_night
+        SoundMode.LoudClear -> Res.string.settings_sound_loud_clear
+        SoundMode.Music -> Res.string.audio_preset_music
+        SoundMode.BassBoost -> Res.string.audio_preset_bass
+        SoundMode.Vocals -> Res.string.settings_sound_vocals
+        SoundMode.Original -> Res.string.audio_preset_original
+        SoundMode.Custom -> Res.string.audio_preset_custom
+    },
+)
+
+/**
+ * Compact 0..10 stepper + bar for Dialogue and Bass. Uses Role.Button step buttons (never a Switch
+ * or RadioButton), touch/drag bar scrubbing, and Left/Right key stepping for TV remotes and keyboards.
+ */
+@Composable
+private fun SoundLevelRow(
+    id: String,
+    label: String,
+    value: Int,
+    onChange: (Int) -> Unit,
+) {
+    val isTv = LocalFormFactor.current == FormFactor.Tv
+    val minTarget = if (isTv) 56.dp else 48.dp
+    val accent = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(8.dp)
+    val currentChange by rememberUpdatedState(onChange)
+    val decLabel = stringResource(Res.string.settings_sound_decrease, label)
+    val incLabel = stringResource(Res.string.settings_sound_increase, label)
+
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .testTag("sound-level:$id")
+            .onPreviewKeyEvent { event ->
+                val step = when (event.key) {
+                    Key.DirectionLeft -> -1
+                    Key.DirectionRight -> 1
+                    else -> 0
+                }
+                if (step == 0) return@onPreviewKeyEvent false
+                if (event.type == KeyEventType.KeyDown) {
+                    currentChange((value + step).coerceIn(0, CONTROL_MAX))
+                }
+                true
+            }
+            .focusable(),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                "$value / $CONTROL_MAX",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, lineHeight = 20.sp),
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.testTag("sound-level:$id:value"),
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StepButton(
+                symbol = "−",
+                description = decLabel,
+                enabled = value > 0,
+                minSize = minTarget,
+                shape = shape,
+                tag = "sound-level:$id:dec",
+                onClick = { onChange((value - 1).coerceAtLeast(0)) },
+            )
+            Box(
+                Modifier.weight(1f)
+                    .height(minTarget)
+                    .pointerInput(Unit) {
+                        fun applyAt(x: Float) {
+                            val next = ((x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * CONTROL_MAX).roundToInt()
+                            currentChange(next)
+                        }
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            applyAt(down.position.x)
+                            down.consume()
+                            drag(down.id) { change ->
+                                applyAt(change.position.x)
+                                change.consume()
+                            }
+                        }
+                    }
+                    .drawBehind {
+                        val barH = 6.dp.toPx()
+                        val top = (size.height - barH) / 2f
+                        val radius = CornerRadius(barH / 2f)
+                        drawRoundRect(track, Offset(0f, top), Size(size.width, barH), radius)
+                        val fraction = (value.coerceIn(0, CONTROL_MAX)) / CONTROL_MAX.toFloat()
+                        if (fraction > 0f) {
+                            drawRoundRect(accent, Offset(0f, top), Size(size.width * fraction, barH), radius)
+                        }
+                    },
+            )
+            StepButton(
+                symbol = "+",
+                description = incLabel,
+                enabled = value < CONTROL_MAX,
+                minSize = minTarget,
+                shape = shape,
+                tag = "sound-level:$id:inc",
+                onClick = { onChange((value + 1).coerceAtMost(CONTROL_MAX)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepButton(
+    symbol: String,
+    description: String,
+    enabled: Boolean,
+    minSize: androidx.compose.ui.unit.Dp,
+    shape: RoundedCornerShape,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier.defaultMinSize(minWidth = minSize, minHeight = minSize)
+            .testTag(tag)
+            .tvFocusRing(shape)
+            .background(colors.surfaceVariant.copy(alpha = if (enabled) 0.45f else 0.18f), shape)
+            .border(BorderStroke(1.dp, colors.outline.copy(alpha = if (enabled) 0.55f else 0.25f)), shape)
+            .semantics { contentDescription = description }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            symbol,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+            color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.4f),
+        )
+    }
+}
+
 /** Settings, Playback, Screen rotation (phone only): three choices, remembered per OS user, with the hint about the system's auto-rotate. */
 @Composable
 private fun PlaybackSection(setting: ScreenRotationSetting) {
@@ -208,8 +518,8 @@ private fun PluginsSection(manager: PluginManager) {
             description = note, descriptionIsProblem = info.problem != null, enabled = canSwitch,
         )
     }
-    Text(stringResource(Res.string.settings_plugin_warning), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-    Text(stringResource(Res.string.settings_plugin_restart), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(Res.string.settings_plugin_warning), style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp), modifier = Modifier.padding(top = 8.dp))
+    Text(stringResource(Res.string.settings_plugin_restart), style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     TextButton(
         onClick = manager::openFolder,
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),

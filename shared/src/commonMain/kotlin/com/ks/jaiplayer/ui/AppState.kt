@@ -15,6 +15,15 @@ import com.ks.jaiplayer.settings.LanguageChoice
 import com.ks.jaiplayer.settings.SettingsStore
 import com.ks.jaiplayer.settings.SoundSettingsStore
 import com.ks.jaiplayer.settings.TimingStore
+import com.ks.utility.playbackengine.audio.AudioPreset
+import com.ks.utility.playbackengine.audio.AudioSettings
+import com.ks.utility.playbackengine.audio.AudioSupport
+import com.ks.utility.playbackengine.audio.BAND_HZ
+import com.ks.utility.playbackengine.audio.CONTROL_MAX
+import com.ks.utility.playbackengine.audio.MediaKind
+import com.ks.utility.playbackengine.audio.automaticPreset
+import com.ks.utility.playbackui.SoundMode
+import com.ks.utility.playbackui.SoundSettings
 import kotlin.time.Clock
 import com.ks.jaiplayer.player.PlayerAction
 import com.ks.utility.playbackui.EpisodeList
@@ -26,8 +35,10 @@ import com.ks.utility.playbackui.PlayerStateHolder
 import com.ks.utility.playbackui.ProgressListener
 import com.ks.utility.playbackui.marksFromChapters
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -123,8 +134,25 @@ class JaiPlayerState(
             .distinctUntilChanged()
     }
 
+    /** Shared sound & audio enhancer store backed by [settings]. */
+    val soundStore = SoundSettingsStore(settings)
+
+    /** Live sound & audio enhancer settings, synced with [soundStore] and the active [player]. */
+    var soundSettings by mutableStateOf(soundStore.load())
+        private set
+
+    /**
+     * TV only: decode Dolby / DTS to PCM so Night mode and Clear dialogue work instead of passing
+     * encoded audio straight to a soundbar. Persisted under [SoundSettingsStore.TV_PREFER_EFFECTS_KEY].
+     */
+    var tvPreferEffectsOverPassthrough by mutableStateOf(soundStore.tvPreferEffectsOverPassthrough())
+        private set
+
+    private var playerScope = newPlayerScope()
+
     /** The state behind ks-utility's player screen. */
-    val player: PlayerStateHolder
+    var player: PlayerStateHolder by mutableStateOf(createPlayer(playerScope))
+        private set
     val timingStore = TimingStore(settings)
     /** Transient status after saving a frame snapshot (cleared automatically after a few seconds). */
     var snapshotNotice by mutableStateOf<SnapshotNotice?>(null)
@@ -136,14 +164,66 @@ class JaiPlayerState(
                 PluginContext(engine, controller, host, PrefixedSettings(settings, "plugin.${plugin.id}."), ::open, this.plugins),
             )
         }
-        player = PlayerStateHolder(
-            engine, scope, navigator, chapterMarks,
-            progress = ProgressListener { uri, positionMs, durationMs ->
-                // A private stream link's place is never kept (AST-034): it stays in memory only.
-                if (!PrivateLinks.isPrivate(uri)) this.plugins.progress(uri, titles[uri] ?: uri, positionMs, durationMs)
-            },
-            sound = SoundSettingsStore(settings),
+    }
+
+    private fun newPlayerScope(): CoroutineScope =
+        CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+
+    private fun createPlayer(targetScope: CoroutineScope): PlayerStateHolder = PlayerStateHolder(
+        engine, targetScope, navigator, chapterMarks,
+        progress = ProgressListener { uri, positionMs, durationMs ->
+            // A private stream link's place is never kept (AST-034): it stays in memory only.
+            if (!PrivateLinks.isPrivate(uri)) this.plugins.progress(uri, titles[uri] ?: uri, positionMs, durationMs)
+        },
+        sound = soundStore,
+    )
+
+    private fun replacePlayer() {
+        playerScope.cancel()
+        playerScope = newPlayerScope()
+        player = createPlayer(playerScope)
+    }
+
+    /** Persists [next] via [soundStore] and updates the active [player] and [engine] immediately. */
+    fun updateSoundSettings(next: SoundSettings) {
+        val previous = soundSettings
+        val clamped = next.copy(
+            bass = next.bass.coerceIn(0, CONTROL_MAX),
+            dialogue = next.dialogue.coerceIn(0, CONTROL_MAX),
         )
+        if (clamped == previous) return
+        soundStore.save(clamped)
+        soundSettings = clamped
+        val supportsAudio = engine.audioSupport != AudioSupport.None
+        val modeChanged = clamped.video != previous.video || clamped.music != previous.music
+        if (screen == Screen.Home && modeChanged) {
+            replacePlayer()
+            return
+        }
+        if (clamped.bass != previous.bass) player.onEvent(PlayerEvent.SetBass(clamped.bass))
+        if (clamped.dialogue != previous.dialogue) player.onEvent(PlayerEvent.SetDialogue(clamped.dialogue))
+        if (supportsAudio && modeChanged) {
+            val playback = engine.state.value
+            val isMusic = playback.status == PlaybackStatus.Playing && !playback.hasVideo && playback.positionMs >= 1_000
+            val activeMode = if (isMusic) clamped.music else clamped.video
+            val previousActiveMode = if (isMusic) previous.music else previous.video
+            if (activeMode != previousActiveMode) player.onEvent(PlayerEvent.SelectSound(activeMode))
+            val audioSettings = clamped.toAudioSettings(toneOnly = engine.audioSupport == AudioSupport.Equalizer)
+            engine.setAudioEffects(audioSettings.chain(MediaKind.Video), audioSettings.chain(MediaKind.Music))
+        }
+    }
+
+    /** Persists the TV PCM-vs-passthrough preference under [SoundSettingsStore.TV_PREFER_EFFECTS_KEY]. */
+    fun updateTvPreferEffectsOverPassthrough(prefer: Boolean) {
+        if (tvPreferEffectsOverPassthrough == prefer) return
+        soundStore.setTvPreferEffectsOverPassthrough(prefer)
+        tvPreferEffectsOverPassthrough = prefer
+        host.onTvAudioOutputChanged(prefer)
+    }
+
+    internal fun syncSoundSettingsFromPlayer() {
+        val loaded = soundStore.load()
+        if (loaded != soundSettings) soundSettings = loaded
     }
 
     /** Plays one file. */
@@ -183,7 +263,10 @@ class JaiPlayerState(
     /** The app leaves the screen or quits: the position is kept. */
     fun onBackground() = player.onEvent(PlayerEvent.Background)
 
-    fun dispose() = scope.cancel()
+    fun dispose() {
+        playerScope.cancel()
+        scope.cancel()
+    }
 
     /**
      * Plays the current item of [list]. A file the viewer picked ([resume]) may continue where it
@@ -320,3 +403,38 @@ class JaiPlayerState(
         languageChoice = choice
     }
 }
+
+private fun SoundSettings.resolvePreset(kind: MediaKind, toneOnly: Boolean): SoundMode {
+    val chosen = if (kind == MediaKind.Video) video else music
+    val toneOnlyModes = setOf(
+        SoundMode.ClearDialogue, SoundMode.Music, SoundMode.BassBoost,
+        SoundMode.Vocals, SoundMode.Original, SoundMode.Custom,
+    )
+    if (chosen != SoundMode.Auto && (!toneOnly || chosen in toneOnlyModes)) return chosen
+    return when {
+        kind == MediaKind.Music -> SoundMode.Music
+        toneOnly -> SoundMode.Original
+        else -> SoundMode.Cinema
+    }
+}
+
+private fun SoundMode.toAudioPreset(kind: MediaKind): AudioPreset = when (this) {
+    SoundMode.Auto -> automaticPreset(kind)
+    SoundMode.Cinema -> AudioPreset.Cinema
+    SoundMode.ClearDialogue -> AudioPreset.Dialogue
+    SoundMode.Night -> AudioPreset.Night
+    SoundMode.LoudClear -> AudioPreset.LoudClear
+    SoundMode.Music -> AudioPreset.Music
+    SoundMode.BassBoost -> AudioPreset.BassBoost
+    SoundMode.Vocals -> AudioPreset.Vocal
+    SoundMode.Original -> AudioPreset.Original
+    SoundMode.Custom -> AudioPreset.Custom
+}
+
+private fun SoundSettings.toAudioSettings(toneOnly: Boolean): AudioSettings = AudioSettings(
+    videoPreset = resolvePreset(MediaKind.Video, toneOnly).toAudioPreset(MediaKind.Video),
+    musicPreset = resolvePreset(MediaKind.Music, toneOnly).toAudioPreset(MediaKind.Music),
+    bass = bass.coerceIn(0, CONTROL_MAX),
+    dialogue = dialogue.coerceIn(0, CONTROL_MAX),
+    customDb = List(BAND_HZ.size) { (equalizer.getOrNull(it) ?: 0).coerceIn(-12, 12).toFloat() },
+)

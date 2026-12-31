@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import com.ks.jaiplayer.resources.Res
 import com.ks.jaiplayer.resources.menu_keep_on_top
+import com.ks.jaiplayer.resources.player_picture_in_picture
 import com.ks.jaiplayer.resources.player_snapshot_failed_folder
 import com.ks.jaiplayer.resources.player_snapshot_failed_generic
 import com.ks.jaiplayer.resources.player_snapshot_failed_not_playing
@@ -91,13 +92,22 @@ fun Player(app: JaiPlayerState) {
             slots = PlayerSlots(
                 video = { modifier, fill -> VideoSurface(activeEngine, modifier, fill = fill) },
                 extras = { ui ->
+                    if (host.canEnterPictureInPicture && ui.playback.hasVideo && !host.inPictureInPicture) {
+                        PlayerControlButton(
+                            JaiIcons.PictureInPicture,
+                            stringResource(Res.string.player_picture_in_picture),
+                            host::enterPictureInPicture,
+                        )
+                    }
                     val keepOnTop = host.keepOnTop
-                    if (keepOnTop != null) {
+                    if (keepOnTop != null && !host.inPictureInPicture) {
                         val stateWord = stringResource(if (keepOnTop.isOn) Res.string.settings_on else Res.string.settings_off)
                         val label = "${stringResource(Res.string.menu_keep_on_top)} · $stateWord"
                         PlayerControlButton(JaiIcons.Pin, label, keepOnTop::toggle)
                     }
-                    app.plugins.controls.sortedBy { it.first }.forEach { (_, content) -> content(ui.playback) }
+                    if (!host.inPictureInPicture) {
+                        app.plugins.controls.sortedBy { it.first }.forEach { (_, content) -> content(ui.playback) }
+                    }
                 },
                 artwork = { episode, modifier ->
                     val bytes = app.songTags[episode.id]?.art
@@ -114,7 +124,7 @@ fun Player(app: JaiPlayerState) {
             // The app's colours; the type and sizes are the screen's, as the approved mockups draw them.
             theme = PlayerTheme(colors = MaterialTheme.colorScheme),
         )
-        app.snapshotNotice?.let { notice ->
+        if (!host.inPictureInPicture) app.snapshotNotice?.let { notice ->
             LaunchedEffect(notice) {
                 delay(3_500)
                 if (app.snapshotNotice == notice) app.snapshotNotice = null
@@ -156,6 +166,11 @@ internal fun JaiPlayerState.onPlayerEvent(event: PlayerEvent) {
         PlayerEvent.SaveSnapshot -> host.saveSnapshot(engine) { ok, detail ->
             snapshotNotice = SnapshotNotice(ok, detail)
         }
+        is PlayerEvent.SelectSound,
+        is PlayerEvent.SetBass,
+        is PlayerEvent.SetDialogue,
+        PlayerEvent.ResetEqualizer,
+        is PlayerEvent.SetBand -> syncSoundSettingsFromPlayer()
         else -> Unit
     }
 }

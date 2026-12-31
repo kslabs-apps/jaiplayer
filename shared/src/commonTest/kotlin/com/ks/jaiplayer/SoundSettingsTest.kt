@@ -36,4 +36,16 @@ class SoundSettingsTest {
         val loaded = SoundSettingsStore(settings).load()
         assertEquals(SoundMode.Original to SoundMode.Original, loaded.video to loaded.music)
     }
+
+    @Test fun tvPreferEffectsOverPassthroughDefaultsTrueAndPersistsToggle() {
+        val settings = MemorySettingsStore()
+        val store = SoundSettingsStore(settings)
+        assertEquals(true, store.tvPreferEffectsOverPassthrough())
+        store.setTvPreferEffectsOverPassthrough(false)
+        assertEquals("false", settings.getString(SoundSettingsStore.TV_PREFER_EFFECTS_KEY))
+        assertEquals(false, SoundSettingsStore(settings).tvPreferEffectsOverPassthrough())
+        store.setTvPreferEffectsOverPassthrough(true)
+        assertEquals("true", settings.getString(SoundSettingsStore.TV_PREFER_EFFECTS_KEY))
+        assertEquals(true, SoundSettingsStore(settings).tvPreferEffectsOverPassthrough())
+    }
 }
