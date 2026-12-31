@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -76,6 +77,23 @@ interface MediaLibrary {
  */
 enum class BrowseMode { File, Folder }
 
+/**
+ * Hoisted [MediaBrowser] state so returning from [Screen.Player] restores the exact folder and
+ * list scroll offset without re-scanning storage.
+ */
+class MediaBrowserState {
+    var access by mutableStateOf<Boolean?>(null)
+    var folders by mutableStateOf<List<MediaFolder>?>(null)
+    var openFolder by mutableStateOf<MediaFolder?>(null)
+    var files by mutableStateOf<List<MediaRef>?>(null)
+    val filesByFolder = mutableMapOf<String, List<MediaRef>>()
+    val foldersListState = LazyListState()
+    val filesListStates = mutableMapOf<String, LazyListState>()
+
+    fun fileListStateFor(folderId: String): LazyListState =
+        filesListStates.getOrPut(folderId) { LazyListState() }
+}
+
 /** Full-screen, remote-friendly browser of [library]: folders, then a folder's files. */
 @Composable
 fun MediaBrowser(
@@ -84,18 +102,38 @@ fun MediaBrowser(
     onFile: (MediaRef) -> Unit,
     onFolder: (List<MediaRef>) -> Unit,
     onClose: () -> Unit,
+    state: MediaBrowserState = remember { MediaBrowserState() },
 ) {
-    var access by remember { mutableStateOf<Boolean?>(null) }
-    var folders by remember { mutableStateOf<List<MediaFolder>?>(null) }
-    var open by remember { mutableStateOf<MediaFolder?>(null) }
-    var files by remember { mutableStateOf<List<MediaRef>?>(null) }
     var asked by remember { mutableStateOf(0) }
 
-    LaunchedEffect(asked) { library.requestAccess { access = it } }
-    LaunchedEffect(access) { if (access == true) folders = library.folders() }
-    LaunchedEffect(open) { files = null; open?.let { files = library.files(it) } }
+    LaunchedEffect(asked) {
+        if (state.access != true || asked > 0) library.requestAccess { state.access = it }
+    }
+    LaunchedEffect(state.access) {
+        if (state.access == true && state.folders == null) state.folders = library.folders()
+    }
+    LaunchedEffect(state.openFolder) {
+        val folder = state.openFolder
+        if (folder == null) {
+            state.files = null
+        } else {
+            val cached = state.filesByFolder[folder.id]
+            if (cached != null) {
+                state.files = cached
+            } else {
+                state.files = null
+                val loaded = library.files(folder)
+                state.filesByFolder[folder.id] = loaded
+                if (state.openFolder?.id == folder.id) state.files = loaded
+            }
+        }
+    }
 
-    val back = { if (open != null) open = null else onClose() }
+    val open = state.openFolder
+    val folders = state.folders
+    val files = state.files
+    val access = state.access
+    val back = { if (state.openFolder != null) state.openFolder = null else onClose() }
     val first = remember { FocusRequester() }
 
     Surface(
@@ -124,27 +162,33 @@ fun MediaBrowser(
                     }
                 }
                 access == null || folders == null || (open != null && files == null) -> Message(stringResource(Res.string.common_loading))
-                open == null && folders!!.isEmpty() -> Message(stringResource(Res.string.browse_empty))
-                open == null -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(folders!!, key = { it.id }) { folder ->
+                open == null && folders.isEmpty() -> Message(stringResource(Res.string.browse_empty))
+                open == null -> LazyColumn(state = state.foldersListState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(folders, key = { it.id }) { folder ->
                         BrowseRow(JaiIcons.Folder, folder.name, listOf(pluralStringResource(Res.plurals.common_items, folder.count, folder.count), folder.location).filter { it.isNotEmpty() }.joinToString(" · "),
-                            if (folder == folders!!.first()) Modifier.focusRequester(first) else Modifier) {
-                            open = folder
+                            if (folder == folders.first()) Modifier.focusRequester(first) else Modifier) {
+                            state.openFolder = folder
                         }
                     }
                 }
-                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(files!!, key = { it.uri }) { media ->
-                        BrowseRow(if (isSong(media)) JaiIcons.Music else JaiIcons.Film, media.title, null, if (media == files!!.first()) Modifier.focusRequester(first) else Modifier) {
-                            if (mode == BrowseMode.File) onFile(media) else onFolder(files!!.dropWhile { it != media })
+                else -> {
+                    val folderFiles = files!!
+                    LazyColumn(state = state.fileListStateFor(open.id), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(folderFiles, key = { it.uri }) { media ->
+                            BrowseRow(if (isSong(media)) JaiIcons.Music else JaiIcons.Film, media.title, null, if (media == folderFiles.first()) Modifier.focusRequester(first) else Modifier) {
+                                if (mode == BrowseMode.File) onFile(media) else onFolder(folderFiles.dropWhile { it != media })
+                            }
                         }
                     }
                 }
             }
         }
     }
-    // The remote needs something focused: the first row (or the Allow button) once it is there.
-    LaunchedEffect(access, folders, files, open) { runCatching { first.requestFocus() } }
+    // The remote needs something focused: the first row (or the Allow button) once it is there, without jumping away from a restored scroll position.
+    LaunchedEffect(access, folders, files, open) {
+        val atTop = if (open == null) state.foldersListState.firstVisibleItemIndex == 0 else state.fileListStateFor(open.id).firstVisibleItemIndex == 0
+        if (atTop) runCatching { first.requestFocus() }
+    }
 }
 
 @Composable

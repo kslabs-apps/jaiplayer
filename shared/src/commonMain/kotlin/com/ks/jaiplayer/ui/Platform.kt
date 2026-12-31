@@ -43,6 +43,23 @@ interface PlatformHost {
     /** True while the video plays in a picture-in-picture window (phone): the app's own controls hide. */
     val inPictureInPicture: Boolean get() = false
 
+    /** True where the platform can enter picture-in-picture directly from a player control (Android phone). */
+    val canEnterPictureInPicture: Boolean get() = false
+
+    /** Enters picture-in-picture mode when [canEnterPictureInPicture] is true; no-op elsewhere. */
+    fun enterPictureInPicture() {}
+
+    /**
+     * TV only: whether surround audio (Dolby / DTS) should be decoded to PCM so Night mode and
+     * Clear dialogue work instead of passing through encoded to a soundbar or receiver.
+     * Defaults to `true`; backed by [com.ks.jaiplayer.settings.SoundSettingsStore.TV_PREFER_EFFECTS_KEY]
+     * and ready for `ks-core v0.42.0`.
+     */
+    val tvPreferEffectsOverPassthrough: Boolean get() = true
+
+    /** Called on TV when the viewer changes the PCM vs passthrough preference in Settings. */
+    fun onTvAudioOutputChanged(preferEffects: Boolean) {}
+
     /** The system's Reduce Motion (or animations off) setting: the interface then avoids fades. */
     val reduceMotion: Boolean get() = false
 

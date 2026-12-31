@@ -149,6 +149,9 @@ class ResponsiveMatrixTest {
                 val expectedDropdowns = buildList {
                     add("language")
                     add("theme")
+                    add("sound.video")
+                    add("sound.music")
+                    if (p.form == FormFactor.Tv) add("sound.tv_output")
                     if (p.form == FormFactor.Phone) add("rotation")
                     if (p.form == FormFactor.Desktop) { add("device.0"); add("plugin.recent-files") }
                     if (p.form == FormFactor.Tv) { add("device.0"); add("device.1") }

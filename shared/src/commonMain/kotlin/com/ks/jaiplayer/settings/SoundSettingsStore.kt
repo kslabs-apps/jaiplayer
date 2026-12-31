@@ -35,8 +35,20 @@ class SoundSettingsStore(private val store: SettingsStore) : SoundStore {
         store.putString(PREFIX + "custom", settings.equalizer.joinToString(","))
     }
 
-    private companion object {
-        const val PREFIX = "plugin.audio-effects."
+    /**
+     * TV only: whether Dolby / DTS audio should be decoded to PCM so Night mode and Clear dialogue
+     * work, rather than passed through encoded to a soundbar or receiver. Defaults to `true`.
+     */
+    fun tvPreferEffectsOverPassthrough(): Boolean =
+        store.getString(TV_PREFER_EFFECTS_KEY) != "false"
+
+    fun setTvPreferEffectsOverPassthrough(prefer: Boolean) {
+        store.putString(TV_PREFER_EFFECTS_KEY, prefer.toString())
+    }
+
+    companion object {
+        const val TV_PREFER_EFFECTS_KEY = "sound.tv_prefer_effects_over_passthrough"
+        private const val PREFIX = "plugin.audio-effects."
 
         /** The earlier presets' saved ids. */
         val EARLIER: Map<String?, SoundMode> = mapOf(

@@ -8,6 +8,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import com.ks.jaiplayer.resources.Res
 import com.ks.jaiplayer.resources.app_name
 import com.ks.jaiplayer.resources.common_close
@@ -28,15 +29,25 @@ fun JaiPlayerApp(app: JaiPlayerState) {
         val inPlayer = app.screen == Screen.Player
         val dark = inPlayer || app.host.theme.isDark(isSystemInDarkTheme())
         JaiTheme(app.host.formFactor, dark, app.host.systemColors(dark).takeIf { !inPlayer }) {
+            val saveableStateHolder = rememberSaveableStateHolder()
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 when (app.screen) {
-                    Screen.Home -> HomeScreen(app)
+                    Screen.Home -> saveableStateHolder.SaveableStateProvider("home") { HomeScreen(app) }
                     Screen.Player -> Player(app)
                 }
                 val library = app.host.library
                 val mode = app.browse
                 if (library != null && mode != null && app.screen == Screen.Home) {
-                    MediaBrowser(library, mode, onFile = { app.browsed(listOf(it)) }, onFolder = app::browsed, onClose = { app.browse = null })
+                    saveableStateHolder.SaveableStateProvider("browser-${mode.name}") {
+                        MediaBrowser(
+                            library = library,
+                            mode = mode,
+                            state = app.browserState,
+                            onFile = { app.browsed(listOf(it)) },
+                            onFolder = app::browsed,
+                            onClose = { app.browse = null },
+                        )
+                    }
                 }
                 if (app.showSettings) SettingsDialog(app)
                 app.updates?.let { UpdatePopup(it, stringResource(Res.string.app_name)) }
