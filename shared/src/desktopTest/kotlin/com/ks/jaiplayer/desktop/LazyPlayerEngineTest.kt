@@ -57,6 +57,8 @@ class LazyPlayerEngineTest {
         override fun stepFrameBack() { calls += "stepBack" }
         override fun setAudioEffects(video: AudioChain?, music: AudioChain?) { calls += "effects:${video != null}:${music != null}" }
         override fun compareOriginal(held: Boolean) { calls += "compare:$held" }
+        override fun setPreferEffectsOverPassthrough(prefer: Boolean) { calls += "preferEffects:$prefer" }
+        override fun setHudVisible(visible: Boolean) { calls += "hudVisible:$visible" }
         override fun stop() { calls += "stop" }
         override fun release() { released = true; calls += "release" }
     }
@@ -114,6 +116,8 @@ class LazyPlayerEngineTest {
 
         lazy.setAudioEffects(AudioChain(List(10) { 0f }), null)
         lazy.compareOriginal(true)
+        lazy.setPreferEffectsOverPassthrough(false)
+        lazy.setHudVisible(false)
         lazy.setVolume(75)
         lazy.setMuted(true)
         lazy.setSpeed(1.25f)
@@ -134,6 +138,8 @@ class LazyPlayerEngineTest {
             listOf(
                 "effects:true:false",
                 "compare:true",
+                "preferEffects:false",
+                "hudVisible:false",
                 "volume:75",
                 "muted:true",
                 "speed:1.25",

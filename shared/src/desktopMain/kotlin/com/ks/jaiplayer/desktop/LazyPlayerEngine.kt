@@ -41,6 +41,8 @@ class LazyPlayerEngine(
     private var pendingVideoEffects: AudioChain? = null
     private var pendingMusicEffects: AudioChain? = null
     private var pendingCompareOriginal: Boolean? = null
+    private var pendingPreferEffectsOverPassthrough: Boolean? = null
+    private var pendingHudVisible: Boolean? = null
     private var pendingVolume: Int? = null
     private var pendingMuted: Boolean? = null
     private var pendingSpeed: Float? = null
@@ -66,6 +68,8 @@ class LazyPlayerEngine(
             val sourcesToRegister: List<EncryptedMediaSource>
             val effectsToApply: Pair<AudioChain?, AudioChain?>?
             val compareToApply: Boolean?
+            val preferEffectsToApply: Boolean?
+            val hudVisibleToApply: Boolean?
             val volumeToApply: Int?
             val mutedToApply: Boolean?
             val speedToApply: Float?
@@ -76,6 +80,8 @@ class LazyPlayerEngine(
                     sourcesToRegister = emptyList()
                     effectsToApply = null
                     compareToApply = null
+                    preferEffectsToApply = null
+                    hudVisibleToApply = null
                     volumeToApply = null
                     mutedToApply = null
                     speedToApply = null
@@ -90,6 +96,10 @@ class LazyPlayerEngine(
                     pendingMusicEffects = null
                     compareToApply = pendingCompareOriginal
                     pendingCompareOriginal = null
+                    preferEffectsToApply = pendingPreferEffectsOverPassthrough
+                    pendingPreferEffectsOverPassthrough = null
+                    hudVisibleToApply = pendingHudVisible
+                    pendingHudVisible = null
                     volumeToApply = pendingVolume
                     pendingVolume = null
                     mutedToApply = pendingMuted
@@ -107,6 +117,8 @@ class LazyPlayerEngine(
             sourcesToRegister.forEach(real::registerEncryptedSource)
             effectsToApply?.let { (video, music) -> real.setAudioEffects(video, music) }
             compareToApply?.let(real::compareOriginal)
+            preferEffectsToApply?.let(real::setPreferEffectsOverPassthrough)
+            hudVisibleToApply?.let(real::setHudVisible)
             volumeToApply?.let(real::setVolume)
             mutedToApply?.let(real::setMuted)
             speedToApply?.let(real::setSpeed)
@@ -270,6 +282,28 @@ class LazyPlayerEngine(
             }
         }
         current?.compareOriginal(held)
+    }
+
+    override fun setPreferEffectsOverPassthrough(prefer: Boolean) {
+        val current = synchronized(lock) {
+            if (released) return
+            delegate ?: run {
+                pendingPreferEffectsOverPassthrough = prefer
+                null
+            }
+        }
+        current?.setPreferEffectsOverPassthrough(prefer)
+    }
+
+    override fun setHudVisible(visible: Boolean) {
+        val current = synchronized(lock) {
+            if (released) return
+            delegate ?: run {
+                pendingHudVisible = visible
+                null
+            }
+        }
+        current?.setHudVisible(visible)
     }
 
     override fun stop() {

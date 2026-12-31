@@ -164,6 +164,7 @@ class JaiPlayerState(
                 PluginContext(engine, controller, host, PrefixedSettings(settings, "plugin.${plugin.id}."), ::open, this.plugins),
             )
         }
+        engine.setPreferEffectsOverPassthrough(tvPreferEffectsOverPassthrough)
     }
 
     private fun newPlayerScope(): CoroutineScope =
@@ -218,6 +219,7 @@ class JaiPlayerState(
         if (tvPreferEffectsOverPassthrough == prefer) return
         soundStore.setTvPreferEffectsOverPassthrough(prefer)
         tvPreferEffectsOverPassthrough = prefer
+        engine.setPreferEffectsOverPassthrough(prefer)
         host.onTvAudioOutputChanged(prefer)
     }
 
