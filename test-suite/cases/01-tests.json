@@ -1,0 +1,15 @@
+{
+  "id": "01-tests",
+  "title": "Desktop unit tests, responsive matrix, language/version checks, script tests, and platform compile",
+  "devices": ["mac", "windows"],
+  "run": "test-suite/run-tests.sh",
+  "expect": [
+    ":shared:desktopTest succeeds on the tested commit",
+    "On macOS, test-suite Python tests, :shared:check, and :desktop:mac:compileKotlin succeed",
+    "On Windows, :desktop:windows:compileKotlin succeeds"
+  ],
+  "seconds": 540,
+  "level": "core",
+  "paths": [],
+  "from": "Spec 19 (D85), JaiPlayer 1.20.0"
+}
