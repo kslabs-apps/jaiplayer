@@ -1,0 +1,14 @@
+{
+  "id": "02-dev-app-starts",
+  "title": "Packaged DEV app runs the built-in self-test (all 11 required flows) in an isolated sandbox",
+  "devices": ["mac", "windows"],
+  "run": "test-suite/run-dev-app-starts.sh",
+  "expect": [
+    "DEV app builds via createDistributable without touching installed production apps",
+    "KS_SELFTEST=1 exits 0 and writes KS_SELFTEST ks-jaiplayer PASS for all required flows"
+  ],
+  "seconds": 600,
+  "level": "core",
+  "paths": [],
+  "from": "Spec 19 (D85), JaiPlayer 1.20.0"
+}
