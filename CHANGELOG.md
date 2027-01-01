@@ -2,6 +2,14 @@
 
 All notable changes to JaiPlayer, named KS JaiPlayer before. Versions follow [SemVer](https://semver.org/); the version comes from the git tag. Earlier releases are described on their release pages.
 
+## [1.20.1] - 2027-01-01
+
+- **Softer-landing Night mode:** quieter booms and clearer dialogue, tuned with a gentler compressor curve (softer transitions, sub-bass cut, and centre dialogue boost), now also available on Mac and Windows with a safe EQ curve.
+- **Sound & Audio Enhancer in Settings:** full drop-down controls for Movies and Music defaults, Cinema/Music auto presets, Clear dialogue, Loud & clear, Vocals, and Dialogue & Bass adjustments, kept in sync with the player panel.
+- **Direct player bar controls & Playback Inspector:** added one-click **Sound** and **Speed** controls on the player bar, chapter tick marks on the seek bar, a clickable total vs. remaining/end-time clock, and a toggleable **Playback Inspector** (`Cmd+I` on Mac, `Ctrl+I` on Windows).
+- **Faster startup & preserved Home state:** on Mac, JaiPlayer bundles Temurin 25 with class-data sharing (CDS) and waits to initialize libVLC until playback starts so Home opens faster. Returning from a video keeps your Home scroll position and open folder.
+- **macOS video layer fix & release pin update:** sets `@rpath/libjaivideolayer.dylib` on macOS and updates the shared `ks-core` pin to `v0.42.1` (replaces failed `windows-v1.20.0` tag).
+
 ## [1.20.0] - 2026-12-31
 
 - **Softer-landing Night mode:** quieter booms and clearer dialogue, tuned with a gentler compressor curve (softer transitions, sub-bass cut, and centre dialogue boost), now also available on Mac and Windows with a safe EQ curve.
