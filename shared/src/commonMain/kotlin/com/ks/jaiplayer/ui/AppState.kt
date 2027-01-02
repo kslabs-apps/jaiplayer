@@ -11,6 +11,8 @@ import com.ks.jaiplayer.plugin.JaiPlugin
 import com.ks.jaiplayer.plugin.PluginContext
 import com.ks.jaiplayer.plugin.PluginRegistry
 import com.ks.jaiplayer.plugin.PrefixedSettings
+import com.ks.jaiplayer.settings.IssueLedger
+import com.ks.jaiplayer.settings.LedgerEvent
 import com.ks.jaiplayer.settings.LanguageChoice
 import com.ks.jaiplayer.settings.SettingsStore
 import com.ks.jaiplayer.settings.SoundSettingsStore
@@ -80,6 +82,8 @@ class JaiPlayerState(
     val updates: AppUpdates? = null,
     /** Runs on the interface's thread; the player's state is made in it. */
     private val scope: CoroutineScope = MainScope(),
+    /** Optional privacy-first offline issue ledger (Spec 96 §2, Spec 103 A7). */
+    val ledger: IssueLedger? = null,
 ) {
     val controller = PlayerController(engine)
     val plugins = PluginRegistry()
@@ -311,11 +315,18 @@ class JaiPlayerState(
     private fun reportOpenProblem(problem: OpenProblem, name: String) {
         openProblemName = name
         openProblem = problem
+        when (problem) {
+            OpenProblem.NotFound -> ledger?.recordFault(LedgerEvent.OpSourceChanged)
+            OpenProblem.CannotPlay -> ledger?.recordFault(LedgerEvent.DecodeFallback)
+            OpenProblem.FolderUnreadable -> ledger?.recordFault(LedgerEvent.OpPermissionDenied)
+            OpenProblem.FolderEmpty -> Unit
+        }
     }
 
     /** A file that is not media gives no error and no length: after a while it is closed with a message (JP-025). */
     private fun watchOpening(media: MediaRef) {
         openWatch?.cancel()
+        val startedAtMs = Clock.System.now().toEpochMilliseconds()
         openWatch = scope.launch {
             fun PlaybackState.cannotPlay() = (error != null && error != PlayerError.EngineMissing) || status == PlaybackStatus.Error ||
                 (status == PlaybackStatus.Ended && durationMs <= 0 && positionMs <= 0)
@@ -332,8 +343,10 @@ class JaiPlayerState(
             }
             // At once when the engine reports an error or ends with nothing played (libVLC does so quickly for a text file); the timeout is only the fallback.
             val first = withTimeoutOrNull(openTimeoutMs) { engine.state.first { it.cannotPlay() || it.played() } }
+            val elapsedMs = (Clock.System.now().toEpochMilliseconds() - startedAtMs).coerceAtLeast(0L)
             val failed = first?.cannotPlay() ?: !media.isStream
             if (failed) {
+                if (first == null) ledger?.recordFault(LedgerEvent.SlowOpenMs, durationMs = elapsedMs)
                 if (playlist?.current?.uri == media.uri) {
                     closePlayer()
                     reportOpenProblem(OpenProblem.CannotPlay, PrivateLinks.shownName(media))
@@ -343,6 +356,10 @@ class JaiPlayerState(
             // A slow stream stays open and may still start: it goes to Recent files only once it is seen to play, never on an error.
             val played = first ?: engine.state.first { it.cannotPlay() || it.played() }
             if (played.cannotPlay() || playlist?.current?.uri != media.uri) return@launch
+            val totalElapsedMs = (Clock.System.now().toEpochMilliseconds() - startedAtMs).coerceAtLeast(0L)
+            if (totalElapsedMs >= SLOW_OPEN_THRESHOLD_MS) {
+                ledger?.recordFault(LedgerEvent.SlowOpenMs, durationMs = totalElapsedMs)
+            }
             // Only a file that opened goes to Recent files (JP-028).
             confirmedUri = media.uri
             announceOpened(media.copy(title = songTags[media.uri]?.title ?: media.title))
@@ -405,6 +422,8 @@ class JaiPlayerState(
         languageChoice = choice
     }
 }
+
+private const val SLOW_OPEN_THRESHOLD_MS = 2_000L
 
 private fun SoundSettings.resolvePreset(kind: MediaKind, toneOnly: Boolean): SoundMode {
     val chosen = if (kind == MediaKind.Video) video else music
