@@ -4,7 +4,7 @@
 #
 #   scripts/mac/build-app.sh <gradle-task> <version> <variant>
 set -eu
-TASK=${1:?gradle task (e.g. :desktop:mac:appCdsRelease)}
+TASK=${1:?gradle task (e.g. :desktop:mac:vlcPluginCacheRelease)}
 VERSION=${2:?version}
 VARIANT=${3:?variant (prod or dev)}
 

@@ -33,4 +33,4 @@ JAIPLAYER_TEST_MEDIA=<video> ./gradlew :shared:playback:desktopTest
 ./gradlew :desktop:mac:packageReleaseDmg # .msi on Windows/CI
 ./gradlew -PksVariant=dev <task>         # side-by-side DEV build
 ```
-Needs Node 23.6+ for `lang.mjs`. Diagnosis flags: `JAIPLAYER_VLC_LOG`, `JAIPLAYER_TEST_VLC`, `JAIPLAYER_PERF=1`, `JAIPLAYER_NO_SMTC=1`, `JAIPLAYER_NO_THUMBBAR=1`, `JAIPLAYER_NO_HW=1`, `JAIPLAYER_VIDEO_LAYER=0`, `JAIPLAYER_TEST_STEPS`. AppCDS in `gradle/app-cds.gradle.kts`. Use `graphify query` when `graphify-out/graph.json` exists; never read `build/`, `.gradle/`, `graphify-out/graph.json`.
+Needs Node 23.6+ for `lang.mjs`. Diagnosis flags: `JAIPLAYER_VLC_LOG`, `JAIPLAYER_TEST_VLC`, `JAIPLAYER_PERF=1`, `JAIPLAYER_NO_SMTC=1`, `JAIPLAYER_NO_THUMBBAR=1`, `JAIPLAYER_NO_HW=1`, `JAIPLAYER_VIDEO_LAYER=0`, `JAIPLAYER_TEST_STEPS`. Unused-chip Skia stripping in `gradle/app-cds.gradle.kts`. Use `graphify query` when `graphify-out/graph.json` exists; never read `build/`, `.gradle/`, `graphify-out/graph.json`.

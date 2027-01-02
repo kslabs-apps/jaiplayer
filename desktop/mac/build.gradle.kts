@@ -18,7 +18,7 @@ dependencies {
 
 // libVLC and its LGPL plugins go into the installer (build/vlc-resources).
 apply(from = rootProject.file("ks-utility/kotlin/playback-engine/bundled-vlc.gradle.kts"))
-// The class archive that makes the app start faster (after the plugin cache).
+// Strips the other Mac chip's Skia library before libVLC's plugin cache re-seals the app.
 apply(from = rootProject.file("gradle/app-cds.gradle.kts"))
 
 // The video layer (native/JaiVideoLayer.m, Apple frameworks only, specs/plan-macos-playback.md):

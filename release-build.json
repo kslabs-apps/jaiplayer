@@ -34,12 +34,12 @@
   "steps": {
     "compile": [
       {
-        "run": ["sh", "scripts/mac/build-app.sh", ":desktop:mac:appCdsRelease", "{version}", "prod"],
+        "run": ["sh", "scripts/mac/build-app.sh", ":desktop:mac:vlcPluginCacheRelease", "{version}", "prod"],
         "platform": "mac",
         "variant": "prod"
       },
       {
-        "run": ["sh", "scripts/mac/build-app.sh", ":desktop:mac:appCds", "{version}", "dev"],
+        "run": ["sh", "scripts/mac/build-app.sh", ":desktop:mac:vlcPluginCache", "{version}", "dev"],
         "platform": "mac",
         "variant": "dev"
       },

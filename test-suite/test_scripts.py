@@ -51,7 +51,7 @@ class ScriptsTest(unittest.TestCase):
             env["KS_TEMURIN_17_HOME"] = str(fake_jdk)
             env.pop("ANDROID_HOME", None)
             env.pop("ANDROID_SDK_ROOT", None)
-            r = subprocess.run(["sh", str(wrapper), ":desktop:mac:appCdsRelease", "1.19.0", "prod"], cwd=tmp, env=env, text=True, capture_output=True)
+            r = subprocess.run(["sh", str(wrapper), ":desktop:mac:vlcPluginCacheRelease", "1.19.0", "prod"], cwd=tmp, env=env, text=True, capture_output=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertFalse(stale1.exists(), "main/runtime should be deleted before gradle runs")
             self.assertFalse(stale2.exists(), "main-release/runtime should be deleted before gradle runs")
@@ -72,7 +72,7 @@ class ScriptsTest(unittest.TestCase):
             env = os.environ.copy()
             env["HOME"] = str(tmp)
             env.pop("KS_TEMURIN_17_HOME", None)
-            r = subprocess.run(["sh", str(BUILD_APP), ":desktop:mac:appCds", "1.19.0", "dev"], cwd=ROOT, env=env, text=True, capture_output=True)
+            r = subprocess.run(["sh", str(BUILD_APP), ":desktop:mac:vlcPluginCache", "1.19.0", "dev"], cwd=ROOT, env=env, text=True, capture_output=True)
             if "/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home" not in r.stderr:
                 # Only assert refusal if system Temurin 17 isn't installed globally
                 if not Path("/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/bin/java").exists():
@@ -88,7 +88,7 @@ class ScriptsTest(unittest.TestCase):
             _make_exec(fake_jdk / "bin" / "java", '#!/bin/sh\necho \'openjdk version "17.0.14"\' >&2\necho \'OpenJDK Runtime Environment Homebrew\' >&2\n')
             env = os.environ.copy()
             env["KS_TEMURIN_17_HOME"] = str(fake_jdk)
-            r = subprocess.run(["sh", str(BUILD_APP), ":desktop:mac:appCds", "1.19.0", "dev"], cwd=ROOT, env=env, text=True, capture_output=True)
+            r = subprocess.run(["sh", str(BUILD_APP), ":desktop:mac:vlcPluginCache", "1.19.0", "dev"], cwd=ROOT, env=env, text=True, capture_output=True)
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("non-Temurin", r.stderr)
         finally:
@@ -144,7 +144,7 @@ class ScriptsTest(unittest.TestCase):
             env["KS_TEMURIN_17_HOME"] = str(fake_jdk)
             env["ANDROID_HOME"] = str(custom_sdk)
             env.pop("ANDROID_SDK_ROOT", None)
-            r = subprocess.run(["sh", str(wrapper), ":desktop:mac:appCdsRelease", "1.19.0", "prod"], cwd=tmp, env=env, text=True, capture_output=True)
+            r = subprocess.run(["sh", str(wrapper), ":desktop:mac:vlcPluginCacheRelease", "1.19.0", "prod"], cwd=tmp, env=env, text=True, capture_output=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             logged = log_file.read_text()
             self.assertIn(f"ANDROID_HOME={custom_sdk}", logged)
