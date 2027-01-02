@@ -32,6 +32,11 @@ on:
         required: false
         type: string
         default: ""
+      write-verification-metadata:
+        description: "DEV builds only: generate and upload merged 3-OS gradle/verification-metadata.xml (D45/B12)."
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -173,6 +178,7 @@ jobs:
       version: ${{ needs.route.outputs.version }}
       platform: ${{ needs.route.outputs.platform }}
       production-commit: ${{ inputs.production-commit }}
+      write-verification-metadata: ${{ inputs.write-verification-metadata || false }}
       app-name: ks-jaiplayer
       display-name: JaiPlayer
       renamed-from: "KS JaiPlayer"

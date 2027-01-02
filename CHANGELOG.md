@@ -2,6 +2,15 @@
 
 All notable changes to JaiPlayer, named KS JaiPlayer before. Versions follow [SemVer](https://semver.org/); the version comes from the git tag. Earlier releases are described on their release pages.
 
+## [1.20.2] - 2027-01-02
+
+- **macOS crash-on-launch fix & smaller app bundle (JP-051):** removed legacy static `app.jsa` AppCDS generation (`AppCds.kt`, `appCds*` tasks, and `JAIPLAYER_CDS_TRAIN`), which caused a `SecurityException: sealing violation` under the bundled Temurin 25 runtime when launched from a relocated path such as `/Applications/JaiPlayer.app`. Trims ~46 MB unpacked while keeping Temurin 25 `classes.jsa` class sharing and guarded `stripOtherChipSkia` removal.
+- **Android & Google TV lifecycle fixes (JP-048, JP-049):** `MainActivity.onDestroy()` now always releases `ExoPlayerEngine` instead of only when finishing (preventing engine leaks on Activity recreation), and `MainActivity.onCreate()` handles `ACTION_VIEW` intents only on fresh launches (`savedInstanceState == null`) so recreation does not re-open the initial file.
+- **Desktop lazy engine startup ordering (JP-050):** `LazyPlayerEngine.ensureStarted()` now drains all queued settings and actions before publishing the resolved engine delegate, so a newer `open()` or setting arriving during attachment is not overwritten by an older queued action.
+- **Offline Diagnostics & Feedback ledger (Spec 96, A7):** added local-only, privacy-safe fault recording (no file paths, names, or network access) and 1-tap offline notes in Settings (English and Hindi), plus fault-record flush-before-publish ordering so records persist before `openProblem` is shown.
+- **Smaller Mac disk images:** `scripts/mac/make-dmg.sh` now uses `ULMO` (LZMA) compression instead of `UDZO`.
+- **Shared dependency update:** bumped `ks-utility` to `v0.44.4` (`e4d7320`, including atomic journal writes, read-only load with capped `.corrupt` sidecar preservation, and OS origin mark propagation in archive extraction).
+
 ## [1.20.1] - 2027-01-01
 
 - **Softer-landing Night mode:** quieter booms and clearer dialogue, tuned with a gentler compressor curve (softer transitions, sub-bass cut, and centre dialogue boost), now also available on Mac and Windows with a safe EQ curve.
