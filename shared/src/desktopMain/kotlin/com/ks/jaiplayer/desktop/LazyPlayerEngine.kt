@@ -30,9 +30,22 @@ class LazyPlayerEngine(
     private val initialAudioSupport: AudioSupport = AudioSupport.Equalizer,
     private val factory: () -> PlayerEngine,
 ) : PlayerEngine, EngineShell {
+    private class PendingBatch(
+        val sourcesToRegister: List<EncryptedMediaSource>,
+        val effectsToApply: Pair<AudioChain?, AudioChain?>?,
+        val compareToApply: Boolean?,
+        val preferEffectsToApply: Boolean?,
+        val hudVisibleToApply: Boolean?,
+        val volumeToApply: Int?,
+        val mutedToApply: Boolean?,
+        val speedToApply: Float?,
+        val actionsToReplay: List<(PlayerEngine) -> Unit>,
+    )
+
     private val lock = Any()
     private var delegate: PlayerEngine? = null
     private var started = false
+    private var attaching = false
     private var released = false
     private var stateForwardJob: Job? = null
 
@@ -65,66 +78,76 @@ class LazyPlayerEngine(
         }
         loadScope.launch(loadDispatcher) {
             val real = factory()
-            val sourcesToRegister: List<EncryptedMediaSource>
-            val effectsToApply: Pair<AudioChain?, AudioChain?>?
-            val compareToApply: Boolean?
-            val preferEffectsToApply: Boolean?
-            val hudVisibleToApply: Boolean?
-            val volumeToApply: Int?
-            val mutedToApply: Boolean?
-            val speedToApply: Float?
-            val actionsToReplay: List<(PlayerEngine) -> Unit>
-            synchronized(lock) {
-                if (released) {
-                    // Released while factory() was running: tear down outside the lock.
-                    sourcesToRegister = emptyList()
-                    effectsToApply = null
-                    compareToApply = null
-                    preferEffectsToApply = null
-                    hudVisibleToApply = null
-                    volumeToApply = null
-                    mutedToApply = null
-                    speedToApply = null
-                    actionsToReplay = emptyList()
-                } else {
-                    delegate = real
-                    sourcesToRegister = encryptedSources.values.toList()
+            var shouldRelease = false
+            // Drain all queued settings/actions before publishing delegate = real so a call
+            // arriving during attachment cannot race ahead of (and be overwritten by) an older
+            // queued action. Never hold lock while invoking real.
+            while (true) {
+                val batch: PendingBatch? = synchronized(lock) {
+                    if (released) {
+                        shouldRelease = true
+                        return@synchronized null
+                    }
+                    val hasPending = encryptedSources.isNotEmpty() ||
+                        hasPendingEffects ||
+                        pendingCompareOriginal != null ||
+                        pendingPreferEffectsOverPassthrough != null ||
+                        pendingHudVisible != null ||
+                        pendingVolume != null ||
+                        pendingMuted != null ||
+                        pendingSpeed != null ||
+                        pendingActions.isNotEmpty()
+                    if (!hasPending) {
+                        delegate = real
+                        _resolvedEngine.value = real
+                        return@synchronized null
+                    }
+                    attaching = true
+                    val drained = PendingBatch(
+                        sourcesToRegister = encryptedSources.values.toList(),
+                        effectsToApply = if (hasPendingEffects) pendingVideoEffects to pendingMusicEffects else null,
+                        compareToApply = pendingCompareOriginal,
+                        preferEffectsToApply = pendingPreferEffectsOverPassthrough,
+                        hudVisibleToApply = pendingHudVisible,
+                        volumeToApply = pendingVolume,
+                        mutedToApply = pendingMuted,
+                        speedToApply = pendingSpeed,
+                        actionsToReplay = pendingActions.toList(),
+                    )
                     encryptedSources.clear()
-                    effectsToApply = if (hasPendingEffects) pendingVideoEffects to pendingMusicEffects else null
                     hasPendingEffects = false
                     pendingVideoEffects = null
                     pendingMusicEffects = null
-                    compareToApply = pendingCompareOriginal
                     pendingCompareOriginal = null
-                    preferEffectsToApply = pendingPreferEffectsOverPassthrough
                     pendingPreferEffectsOverPassthrough = null
-                    hudVisibleToApply = pendingHudVisible
                     pendingHudVisible = null
-                    volumeToApply = pendingVolume
                     pendingVolume = null
-                    mutedToApply = pendingMuted
                     pendingMuted = null
-                    speedToApply = pendingSpeed
                     pendingSpeed = null
-                    actionsToReplay = pendingActions.toList()
                     pendingActions.clear()
+                    drained
                 }
+                if (batch == null) {
+                    break
+                }
+                batch.sourcesToRegister.forEach(real::registerEncryptedSource)
+                batch.effectsToApply?.let { (video, music) -> real.setAudioEffects(video, music) }
+                batch.compareToApply?.let(real::compareOriginal)
+                batch.preferEffectsToApply?.let(real::setPreferEffectsOverPassthrough)
+                batch.hudVisibleToApply?.let(real::setHudVisible)
+                batch.volumeToApply?.let(real::setVolume)
+                batch.mutedToApply?.let(real::setMuted)
+                batch.speedToApply?.let(real::setSpeed)
+                batch.actionsToReplay.forEach { it(real) }
             }
-            if (synchronized(lock) { released }) {
+            if (shouldRelease) {
                 real.release()
                 return@launch
             }
-            sourcesToRegister.forEach(real::registerEncryptedSource)
-            effectsToApply?.let { (video, music) -> real.setAudioEffects(video, music) }
-            compareToApply?.let(real::compareOriginal)
-            preferEffectsToApply?.let(real::setPreferEffectsOverPassthrough)
-            hudVisibleToApply?.let(real::setHudVisible)
-            volumeToApply?.let(real::setVolume)
-            mutedToApply?.let(real::setMuted)
-            speedToApply?.let(real::setSpeed)
-            actionsToReplay.forEach { it(real) }
+            if (synchronized(lock) { released }) {
+                return@launch
+            }
             _state.value = real.state.value
-            _resolvedEngine.value = real
             val job = loadScope.launch(loadDispatcher) {
                 real.state.collect { _state.value = it }
             }
@@ -311,6 +334,7 @@ class LazyPlayerEngine(
             if (released) return
             delegate ?: run {
                 pendingActions.clear()
+                if (attaching) pendingActions += { it.stop() }
                 _state.value = PlaybackState()
                 null
             }

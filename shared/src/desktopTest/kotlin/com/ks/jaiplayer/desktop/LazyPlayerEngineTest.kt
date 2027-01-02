@@ -220,4 +220,78 @@ class LazyPlayerEngineTest {
         assertTrue(real.released, "delegate returned after release() must be released immediately")
         assertNull(lazy.resolvedEngine.value)
     }
+
+    // issue: JP-050
+    @Test fun openDuringEngineAttachIsNotOverwrittenByOlderQueuedOpen() = runTest {
+        val firstOpenEntered = java.util.concurrent.CountDownLatch(1)
+        val allowFirstOpenReturn = java.util.concurrent.CountDownLatch(1)
+        val mediaA = MediaRef("file:///old.mkv", "old.mkv")
+        val mediaB = MediaRef("file:///new.mkv", "new.mkv")
+        val recordedCalls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val real = object : PlayerEngine {
+            override val state = MutableStateFlow(PlaybackState())
+            override val audioSupport = AudioSupport.Equalizer
+            override fun capabilities() = PlaybackCapabilities()
+            override fun open(media: MediaRef, startPositionMs: Long) {
+                recordedCalls += "open:${media.uri}@$startPositionMs"
+                if (media == mediaA) {
+                    firstOpenEntered.countDown()
+                    allowFirstOpenReturn.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                }
+                state.value = state.value.copy(media = media, status = PlaybackStatus.Playing, positionMs = startPositionMs)
+            }
+            override fun play() { recordedCalls += "play" }
+            override fun pause() { recordedCalls += "pause" }
+            override fun seekTo(positionMs: Long) { recordedCalls += "seek:$positionMs" }
+            override fun setVolume(volume: Int) { recordedCalls += "volume:$volume" }
+            override fun setMuted(muted: Boolean) { recordedCalls += "muted:$muted" }
+            override fun setSpeed(speed: Float) { recordedCalls += "speed:$speed" }
+            override fun selectAudioTrack(id: Int) { recordedCalls += "audio:$id" }
+            override fun selectSubtitleTrack(id: Int?) { recordedCalls += "sub:$id" }
+            override fun addSubtitle(uri: String) { recordedCalls += "addSub:$uri" }
+            override fun setSubtitleDelay(delayMs: Long) { recordedCalls += "subDelay:$delayMs" }
+            override fun setAudioDelay(delayMs: Long) { recordedCalls += "audioDelay:$delayMs" }
+            override fun stepFrameForward() { recordedCalls += "stepFwd" }
+            override fun stepFrameBack() { recordedCalls += "stepBack" }
+            override fun stop() {
+                recordedCalls += "stop"
+                state.value = PlaybackState()
+            }
+            override fun release() { recordedCalls += "release" }
+        }
+        val ioScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
+        val lazy = LazyPlayerEngine(ioScope, kotlinx.coroutines.Dispatchers.IO) { real }
+
+        lazy.open(mediaA, startPositionMs = 1_000L)
+        assertTrue(firstOpenEntered.await(5, java.util.concurrent.TimeUnit.SECONDS), "real.open(mediaA) should have started")
+
+        // While the queued open(mediaA) is still running on attach, delegate must not be published yet:
+        // a newer open(mediaB) and volume change must be queued rather than running concurrently on real
+        // (where an earlier queued action in actionsToReplay could overwrite them).
+        assertNull(lazy.resolvedEngine.value, "delegate must not be published before pending actions finish draining")
+        lazy.setVolume(42)
+        lazy.open(mediaB, startPositionMs = 2_000L)
+        assertFalse(
+            recordedCalls.any { it.startsWith("open:${mediaB.uri}") },
+            "open(mediaB) must be queued while pending actions are still draining on attach",
+        )
+        assertFalse(
+            recordedCalls.contains("volume:42"),
+            "setVolume(42) must be queued while pending actions are still draining on attach",
+        )
+        allowFirstOpenReturn.countDown()
+
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (lazy.resolvedEngine.value !== real && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+        }
+        assertSame(real, lazy.resolvedEngine.value)
+        assertEquals(
+            listOf("open:file:///old.mkv@1000", "volume:42", "open:file:///new.mkv@2000"),
+            recordedCalls.toList(),
+        )
+        assertEquals(mediaB, lazy.state.value.media)
+        lazy.release()
+        ioScope.cancel()
+    }
 }
