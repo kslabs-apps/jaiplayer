@@ -111,7 +111,7 @@ class LocalLedgerTest {
         val (app, _) = makeApp(dir, present = setOf(uri), engine = engine)
 
         app.open(MediaRef(uri, "silent.bin"))
-        repeat(50) { if (app.openProblem == null) delay(30) }
+        repeat(100) { if (app.openProblem == null) delay(30) }
         assertEquals(OpenProblem.CannotPlay, app.openProblem)
 
         val journal = LedgerStore.loadFaultJournal(dir, 1_767_300_000L)

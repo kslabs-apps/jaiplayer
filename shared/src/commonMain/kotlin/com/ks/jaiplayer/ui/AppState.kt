@@ -313,14 +313,14 @@ class JaiPlayerState(
     }
 
     private fun reportOpenProblem(problem: OpenProblem, name: String) {
-        openProblemName = name
-        openProblem = problem
         when (problem) {
             OpenProblem.NotFound -> ledger?.recordFault(LedgerEvent.OpSourceChanged)
             OpenProblem.CannotPlay -> ledger?.recordFault(LedgerEvent.DecodeFallback)
             OpenProblem.FolderUnreadable -> ledger?.recordFault(LedgerEvent.OpPermissionDenied)
             OpenProblem.FolderEmpty -> Unit
         }
+        openProblemName = name
+        openProblem = problem
     }
 
     /** A file that is not media gives no error and no length: after a while it is closed with a message (JP-025). */
