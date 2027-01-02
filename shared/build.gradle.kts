@@ -47,10 +47,13 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
         }
-        // JVM code shared by desktop and Android (ks-utility is JVM-only): app updates.
+        // JVM code shared by desktop and Android (ks-utility is JVM-only): app updates and local ledger.
         val jvmSharedMain by creating {
             dependsOn(commonMain.get())
-            dependencies { implementation(libs.ks.utility) }
+            dependencies {
+                implementation(libs.ks.utility)
+                implementation(libs.ks.journal)
+            }
         }
         val desktopMain by getting {
             dependsOn(jvmSharedMain)

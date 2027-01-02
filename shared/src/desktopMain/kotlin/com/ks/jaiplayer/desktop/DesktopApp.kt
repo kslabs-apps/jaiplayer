@@ -265,7 +265,18 @@ fun runDesktopApp(config: DesktopConfig) {
         val updater = remember {
             desktopUpdater(settings, isBusy = { shownApp[0]?.screen == Screen.Player }, beforeQuit = { java.awt.EventQueue.invokeAndWait { letGo[0]() } })
         }
-        val app = remember { JaiPlayerState(engine, host, settings, config.systemLanguages, pluginManager.active(), updater).also { shownApp[0] = it } }
+        val ledger = remember {
+            com.ks.jaiplayer.settings.LocalLedger(
+                ledgerDir = DesktopVariant.supportDir().toPath().resolve(com.ks.jaiplayer.settings.LocalLedger.LEDGER_DIR_NAME),
+                settings = settings,
+                version = desktopAppVersion(),
+                platform = if (System.getProperty("os.name").startsWith("Windows")) "windows" else "macos",
+            )
+        }
+        val app = remember {
+            JaiPlayerState(engine, host, settings, config.systemLanguages, pluginManager.active(), updater, ledger = ledger)
+                .also { shownApp[0] = it }
+        }
 
         // The last position is recorded, then saved to disk before the app goes (AST-036).
         val release = { folderOpener.cancel(); app.onBackground(); (settings as? PrefsSettingsStore)?.flushNow(); config.integration?.stop(); engine.release() }

@@ -149,5 +149,19 @@
   "settings.sound.tvDecodePcm": "नाइट और डायलॉग के लिए PCM में डीकोड करें",
   "settings.sound.tvPassthrough": "साउंडबार के लिए Dolby / DTS पासथ्रू",
   "settings.sound.tvOutputHint": "TV स्पीकर पर नाइट मोड और साफ़ डायलॉग इस्तेमाल करने के लिए PCM डीकोडिंग चुनें, या सीधे अपने साउंडबार पर सराउंड ऑडियो भेजें।",
-  "home.recentResumeCd": "{duration} में से {position} से फिर चलाएं"
+  "home.recentResumeCd": "{duration} में से {position} से फिर चलाएं",
+  "settings.ledger.title": "डायग्नोस्टिक्स और फ़ीडबैक",
+  "settings.ledger.journalToggle": "प्लेबैक गड़बड़ियों का गुमनाम रिकॉर्ड (15 दिन)",
+  "settings.ledger.journalHint": "सिर्फ़ इसी डिवाइस पर सेव रहता है। कोई फ़ाइल पाथ, नाम या इंटरनेट नहीं।",
+  "settings.ledger.noteKind": "नोट का प्रकार",
+  "settings.ledger.kindBug": "बग",
+  "settings.ledger.kindUxPolish": "UX सुधार",
+  "settings.ledger.kindIdea": "सुझाव",
+  "settings.ledger.notePlaceholder": "कोई दिक्कत या सुझाव लिखें…",
+  "settings.ledger.submit": "ऑफ़लाइन नोट सेव करें",
+  "settings.ledger.saved": "ऑफ़लाइन सेव हो गया। हार्वेस्ट से पहले कभी अपने-आप नहीं मिटेगा।",
+  "settings.ledger.empty": "पहले एक छोटा नोट लिखें।",
+  "settings.ledger.secretRejected": "नोट अस्वीकार किया गया: पहले पासवर्ड, API कुंजी या टोकन हटाएं।",
+  "settings.ledger.failed": "इस डिवाइस पर नोट सेव नहीं हो सका।",
+  "settings.ledger.offlineHint": "सिर्फ़ इसी ऐप में लोकल सेव होता है। 100% ऑफ़लाइन काम करता है।"
 }

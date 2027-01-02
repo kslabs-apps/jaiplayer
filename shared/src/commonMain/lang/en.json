@@ -149,5 +149,19 @@
   "settings.sound.tvDecodePcm": "Decode to PCM for Night & Dialogue",
   "settings.sound.tvPassthrough": "Pass through Dolby / DTS to soundbar",
   "settings.sound.tvOutputHint": "Choose PCM decoding so Night mode and Clear dialogue work on TV speakers, or pass encoded surround audio straight to your soundbar.",
-  "home.recentResumeCd": "Resume from {position} of {duration}"
+  "home.recentResumeCd": "Resume from {position} of {duration}",
+  "settings.ledger.title": "Diagnostics & Feedback",
+  "settings.ledger.journalToggle": "Record anonymous playback faults (15 days)",
+  "settings.ledger.journalHint": "Stored only on this device. No file paths, names, or network access.",
+  "settings.ledger.noteKind": "Note type",
+  "settings.ledger.kindBug": "Bug",
+  "settings.ledger.kindUxPolish": "UX Polish",
+  "settings.ledger.kindIdea": "Idea",
+  "settings.ledger.notePlaceholder": "Describe an issue or idea…",
+  "settings.ledger.submit": "Save offline note",
+  "settings.ledger.saved": "Saved offline. Never auto-deleted before harvest.",
+  "settings.ledger.empty": "Write a short note first.",
+  "settings.ledger.secretRejected": "Note rejected: remove passwords, API keys, or tokens first.",
+  "settings.ledger.failed": "Could not save note on this device.",
+  "settings.ledger.offlineHint": "Saved locally in this app only. Works 100% offline."
 }

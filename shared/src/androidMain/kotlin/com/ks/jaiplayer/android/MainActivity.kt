@@ -160,6 +160,13 @@ class MainActivity : ComponentActivity() {
         themeSetting = com.ks.jaiplayer.theme.ThemeModeSetting(settings)
         // The Play build has no updater (the store updates it). One per process (AST-032).
         updater = if (isPlayBuild(this)) null else AndroidUpdates.obtain(this, settings, updatePlatformOf(form))
+        val versionName = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty().ifBlank { "0.0.0" }
+        val ledger = com.ks.jaiplayer.settings.LocalLedger(
+            ledgerDir = filesDir.toPath().resolve(com.ks.jaiplayer.settings.LocalLedger.LEDGER_DIR_NAME),
+            settings = settings,
+            version = versionName,
+            platform = if (form == FormFactor.Tv) "android-tv" else "android",
+        )
         app = JaiPlayerState(
             engine = engine,
             host = host(form, settings),
@@ -168,6 +175,7 @@ class MainActivity : ComponentActivity() {
             // Google TV: unfinished files appear on the home screen's Continue watching row.
             plugins = builtInPlugins(onResumeChanged = if (form == FormFactor.Tv) WatchNext(this)::publish else { _ -> }),
             updates = updater,
+            ledger = ledger,
         )
         AndroidUpdates.show(app)
         // After the first picture; a rotation is not an opening.

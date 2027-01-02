@@ -26,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,6 +74,20 @@ import com.ks.jaiplayer.resources.common_theme_light
 import com.ks.jaiplayer.resources.common_theme_title
 import com.ks.jaiplayer.resources.settings_general
 import com.ks.jaiplayer.resources.settings_language_system
+import com.ks.jaiplayer.resources.settings_ledger_empty
+import com.ks.jaiplayer.resources.settings_ledger_failed
+import com.ks.jaiplayer.resources.settings_ledger_journal_hint
+import com.ks.jaiplayer.resources.settings_ledger_journal_toggle
+import com.ks.jaiplayer.resources.settings_ledger_kind_bug
+import com.ks.jaiplayer.resources.settings_ledger_kind_idea
+import com.ks.jaiplayer.resources.settings_ledger_kind_ux_polish
+import com.ks.jaiplayer.resources.settings_ledger_note_kind
+import com.ks.jaiplayer.resources.settings_ledger_note_placeholder
+import com.ks.jaiplayer.resources.settings_ledger_offline_hint
+import com.ks.jaiplayer.resources.settings_ledger_saved
+import com.ks.jaiplayer.resources.settings_ledger_secret_rejected
+import com.ks.jaiplayer.resources.settings_ledger_submit
+import com.ks.jaiplayer.resources.settings_ledger_title
 import com.ks.jaiplayer.resources.settings_playback
 import com.ks.jaiplayer.resources.settings_plugin_added
 import com.ks.jaiplayer.resources.settings_plugin_built_in
@@ -105,7 +121,10 @@ import com.ks.jaiplayer.resources.settings_sound_tv_passthrough
 import com.ks.jaiplayer.resources.settings_sound_vocals
 import com.ks.jaiplayer.resources.settings_theme_system
 import com.ks.jaiplayer.resources.settings_this_device
+import com.ks.jaiplayer.settings.IssueLedger
 import com.ks.jaiplayer.settings.LanguageChoice
+import com.ks.jaiplayer.settings.LedgerNoteKind
+import com.ks.jaiplayer.settings.NoteSubmitResult
 import com.ks.jaiplayer.settings.ScreenRotationSetting
 import com.ks.jaiplayer.settings.ThemeSetting
 import com.ks.utility.playbackengine.audio.AudioSupport
@@ -174,6 +193,10 @@ fun SettingsDialog(app: JaiPlayerState) {
                 app.host.plugins?.let { manager ->
                     SectionDivider()
                     PluginsSection(manager)
+                }
+                app.ledger?.let { ledger ->
+                    SectionDivider()
+                    LedgerSection(app, ledger)
                 }
                 app.updates?.let {
                     SectionDivider()
@@ -524,4 +547,101 @@ private fun PluginsSection(manager: PluginManager) {
         onClick = manager::openFolder,
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
     ) { Text(stringResource(Res.string.settings_plugin_folder)) }
+}
+
+/** Settings, Diagnostics & Feedback (Spec 96 §2): 15-day fault journal toggle and 1-tap offline note form. */
+@Composable
+private fun LedgerSection(app: JaiPlayerState, ledger: IssueLedger) {
+    val isTv = LocalFormFactor.current == FormFactor.Tv
+    var journalEnabled by remember(ledger) { mutableStateOf(ledger.journalEnabled) }
+    var noteKind by remember(ledger) { mutableStateOf(LedgerNoteKind.Bug) }
+    var noteText by remember(ledger) { mutableStateOf("") }
+    var feedback by remember(ledger) { mutableStateOf<NoteSubmitResult?>(null) }
+
+    SettingsHeading(stringResource(Res.string.settings_ledger_title))
+    OnOffDropDown(
+        id = "ledger.journal",
+        label = stringResource(Res.string.settings_ledger_journal_toggle),
+        on = journalEnabled,
+        onChange = { on ->
+            journalEnabled = on
+            ledger.setJournalEnabled(on)
+        },
+        description = stringResource(Res.string.settings_ledger_journal_hint),
+    )
+    Spacer(Modifier.height(6.dp))
+    val kindOptions = listOf(
+        DropDownOption(LedgerNoteKind.Bug, stringResource(Res.string.settings_ledger_kind_bug)),
+        DropDownOption(LedgerNoteKind.UxPolish, stringResource(Res.string.settings_ledger_kind_ux_polish)),
+        DropDownOption(LedgerNoteKind.Idea, stringResource(Res.string.settings_ledger_kind_idea)),
+    )
+    SettingDropDown(
+        id = "ledger.note_kind",
+        label = stringResource(Res.string.settings_ledger_note_kind),
+        options = kindOptions,
+        selected = noteKind,
+        onSelect = {
+            noteKind = it
+            feedback = null
+        },
+    )
+    Spacer(Modifier.height(6.dp))
+    OutlinedTextField(
+        value = noteText,
+        onValueChange = {
+            noteText = it.take(1024)
+            feedback = null
+        },
+        placeholder = { Text(stringResource(Res.string.settings_ledger_note_placeholder)) },
+        minLines = 2,
+        maxLines = 4,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("ledger:note_input")
+            .tvFocusRing(RoundedCornerShape(8.dp)),
+    )
+    Spacer(Modifier.height(8.dp))
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            stringResource(Res.string.settings_ledger_offline_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+        )
+        OutlinedButton(
+            onClick = {
+                val result = ledger.submitNote(
+                    kind = noteKind,
+                    text = noteText,
+                    screenId = if (app.showSettings) "settings" else app.screen.name.lowercase(),
+                )
+                feedback = result
+                if (result is NoteSubmitResult.Saved) noteText = ""
+            },
+            modifier = Modifier
+                .defaultMinSize(minHeight = if (isTv) 56.dp else 48.dp)
+                .testTag("ledger:submit")
+                .tvFocusRing(RoundedCornerShape(24.dp)),
+        ) {
+            Text(stringResource(Res.string.settings_ledger_submit))
+        }
+    }
+    feedback?.let { result ->
+        val (message, isError) = when (result) {
+            is NoteSubmitResult.Saved -> stringResource(Res.string.settings_ledger_saved) to false
+            NoteSubmitResult.Empty -> stringResource(Res.string.settings_ledger_empty) to true
+            NoteSubmitResult.RejectedSecret -> stringResource(Res.string.settings_ledger_secret_rejected) to true
+            NoteSubmitResult.Failed -> stringResource(Res.string.settings_ledger_failed) to true
+        }
+        Text(
+            message,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 6.dp).testTag("ledger:feedback"),
+        )
+    }
 }
