@@ -206,7 +206,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
-        handleViewIntent(intent)
+        if (savedInstanceState == null) handleViewIntent(intent)
         setContent {
             // The status and navigation bars' icons follow the theme: dark icons on light screens.
             val darkScreen = app.screen == Screen.Player || themeSetting.isDark(androidx.compose.foundation.isSystemInDarkTheme())
@@ -403,7 +403,7 @@ class MainActivity : ComponentActivity() {
         session.release()
         pipActions.unregister()
         app.dispose()
-        if (isFinishing) engine.release()
+        engine.release()
     }
 
     private fun host(form: FormFactor, settings: SettingsStore) = object : PlatformHost {
